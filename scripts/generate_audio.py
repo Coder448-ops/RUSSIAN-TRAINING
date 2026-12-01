@@ -62,6 +62,23 @@ def trim_silence(audio: np.ndarray, sr: int, lead_ms: int = 30, trail_ms: int = 
     return audio[start:end]
 
 
+# The official dmitri voice is finetuned from an English female base: its
+# output sits at F0 ~178 Hz (higher than irina) and rushes short numbers.
+# A naive time-stretch lowers pitch and slows pace by the same factor:
+# 178/1.4 ≈ 127 Hz (solidly male) at a comfortable teaching pace.
+DMITRI_STRETCH = 1.4
+
+
+def time_stretch(audio: np.ndarray, factor: float) -> np.ndarray:
+    """Linear resample-stretch: duration ×factor, pitch ÷factor."""
+    if audio.size == 0 or factor == 1.0:
+        return audio
+    new_len = int(round(audio.size * factor))
+    old_t = np.arange(audio.size, dtype=np.float64)
+    new_t = np.arange(new_len, dtype=np.float64) / factor
+    return np.interp(new_t, old_t, audio).astype(np.float32)
+
+
 def encode_mp3(audio: np.ndarray, sample_rate: int, path: Path) -> None:
     """Encode float32 [-1,1] mono to MP3 via lameenc."""
     if audio.size == 0:
@@ -135,6 +152,8 @@ def main() -> int:
             if audio.size == 0:
                 print(f"ALL-SILENT synth: {e['path']} :: {e['text']!r}", file=sys.stderr)
                 return 1
+            if voice_id == "dmitri":
+                audio = time_stretch(audio, DMITRI_STRETCH)
             encode_mp3(audio, sr, out)
             done += 1
             if done % 200 == 0:
