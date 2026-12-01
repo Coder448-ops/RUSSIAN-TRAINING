@@ -8,10 +8,9 @@ va o‘quv materiallari — **ruscha**.
 ## Imkoniyatlar
 
 - **5 ta o‘quv moduli**: 0–10, 11–20, 20–100, 100–1000, 1000 va undan katta sonlar.
-- **5 ta o‘yin rejimi**:
+- **4 ta o‘yin rejimi**:
   - *Eshitib tanlang* — ruscha sonni eshitib, to‘g‘ri raqamni tanlang.
   - *Sonni tanib oling* — raqamni ko‘rib, ruscha yozilishini tanlang.
-  - *Talaffuz qiling* — mikrofonga sonni ruscha ayting (Speech Recognition).
   - *Yozib ko‘ring* — raqamning ruscha yozilishini yozing.
   - *Aralash mashq* — barcha turlardan tasodifiy savollar.
 - **Aqlli qiyinlik tizimi**: sonlar bilan ishlash, xato qilingan sonlarni ko‘proq takrorlash,
@@ -46,6 +45,3 @@ npm run preview  # yig‘ilgan versiyani ko‘rish
 3. **Mashq** — o‘yin rejimini tanlang, sozlamalarni (modul, qiyinlik, savollar soni)
    belgilang va o‘ynang.
 4. **O‘qituvchi** — mashqni boshqaring va o‘quvchi natijalarini kuzating.
-
-> Eslatma: mikrofon (talaffuz qilish) faqat qo‘llab-quvvatlovchi brauzerlarda ishlaydi
-> (masalan, Chrome/Edge). Qo‘llab-quvvatlamasa, o‘zingizni baholash tugmalari chiqadi.

@@ -19,7 +19,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { MODULES } from '../lib/numbers';
 import { MODULE_ORDER } from '../lib/difficulty';
-import type { Difficulty, GameMode, ModuleId } from '../types';
+import type { Difficulty, ModuleId } from '../types';
 import { Card, Badge, ProgressBar, StatCard } from '../components/ui';
 
 const DIFFICULTIES: { id: Difficulty; label: string }[] = [
@@ -30,7 +30,8 @@ const DIFFICULTIES: { id: Difficulty; label: string }[] = [
 
 const COUNTS = [0, 5, 10, 20, 30];
 
-const MODE_LABEL: Record<GameMode, string> = {
+// "speak" stays listed only so results saved before its removal still render.
+const MODE_LABEL: Record<string, string> = {
   listen: 'Eshitish',
   recognize: 'Tanib olish',
   speak: 'Talaffuz',

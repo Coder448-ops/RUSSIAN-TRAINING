@@ -18,7 +18,6 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { MODULES } from '../lib/numbers';
 import { MODULE_ORDER } from '../lib/difficulty';
-import type { GameMode } from '../types';
 import { Card, StatCard, ProgressBar, Badge } from '../components/ui';
 
 function greeting(): string {
@@ -29,7 +28,8 @@ function greeting(): string {
   return 'Xayrli oqshom';
 }
 
-const MODE_LABEL: Record<GameMode, string> = {
+// "speak" stays listed only so results saved before its removal still render.
+const MODE_LABEL: Record<string, string> = {
   listen: 'Eshitish',
   recognize: 'Tanib olish',
   speak: 'Talaffuz',
