@@ -32,48 +32,134 @@ const MODE_LABELS: Record<GameMode, string> = {
   random: "Aralash savollar",
 };
 
+/** User-facing (Uzbek) messages for SpeechRecognition error codes. */
+const SR_ERRORS: Record<string, string> = {
+  'not-allowed':
+    'Mikrofon ruxsati berilmadi. Brauzer manba panelidan (kamera/mikrofon qilgich) mikrofonga ruxsat bering.',
+  'service-not-allowed': 'Mikrofon xizmati taqiqlangan. Brauzer sozlamalarini tekshirib, qayta urinib ko‘ring.',
+  'audio-capture': 'Mikrofon topilmadi. Qurilmani tekshirib, qayta urinib ko‘ring.',
+  network: 'Tarmoq xatosi: ovoz tanib olish xizmatiga ulanib bo‘lmadi. Internetni tekshiring.',
+  'no-speech': 'Ovoz eshitilmadi. Yana bir bor aniq va baland gapiring.',
+  'language-not-supported': 'Rus tili (ru-RU) ovoz modeli bu brauzerda mavjud emas.',
+  aborted: '',
+  'start-failed': 'Mikrofonni yoqib bo‘lmadi. Sahifani yangilab, qayta urinib ko‘ring.',
+  timeout: 'Juda ko‘p kutildik. Mikrofonni bosib, yana gapiring.',
+  unsupported: 'Bu brauzerda ovoz tanib olish mavjud emas.',
+  error: 'Xatolik yuz berdi. Qayta urinib ko‘ring.',
+};
+
 function useSpeechRecognition() {
   const [supported] = useState(() => speechRecognitionSupported());
   const [listening, setListening] = useState(false);
-  const ref = useRef<any>(null);
+  const recRef = useRef<any>(null);
+  const sessionRef = useRef<{ handled: boolean; timer: number } | null>(null);
 
   const start = useCallback(
-    (onResult: (text: string) => void, onError?: (e: string) => void) => {
+    (onResult: (text: string) => void, onError?: (code: string) => void) => {
       const Ctor = getSpeechRecognitionCtor();
-      if (!Ctor) return;
+      if (!Ctor) {
+        onError?.('unsupported');
+        return;
+      }
+      // Abort any previous session first: a second concurrent start() throws
+      // InvalidStateError in Chrome, which used to fail silently.
+      try {
+        recRef.current?.abort?.();
+      } catch {
+        /* noop */
+      }
+      recRef.current = null;
+
+      // Per-session state so a stale session's events can never clobber a new one.
+      const s = { handled: false, timer: 0 };
+      sessionRef.current = s;
+      const isCurrent = () => sessionRef.current === s;
+
+      const settle = (code?: string) => {
+        if (s.handled) return;
+        s.handled = true;
+        if (s.timer) {
+          window.clearTimeout(s.timer);
+          s.timer = 0;
+        }
+        if (!isCurrent()) return;
+        setListening(false);
+        if (code && code !== 'aborted') onError?.(code);
+      };
+
       try {
         const rec = new Ctor();
         rec.lang = 'ru-RU';
+        rec.continuous = false;
         rec.interimResults = false;
         rec.maxAlternatives = 1;
         rec.onresult = (e: any) => {
-          const text = e.results?.[0]?.[0]?.transcript ?? '';
-          setListening(false);
+          if (s.handled || !isCurrent()) return;
+          const list = e?.results;
+          const transcript: string = list?.[list.length - 1]?.[0]?.transcript ?? '';
+          const text = transcript.trim();
+          if (!text) {
+            settle('no-speech');
+            return;
+          }
+          settle();
           onResult(text);
         };
-        rec.onerror = (e: any) => {
-          setListening(false);
-          onError?.(e?.error ?? 'error');
+        rec.onerror = (e: any) => settle(typeof e?.error === 'string' ? e.error : 'error');
+        rec.onend = () => {
+          // Ended without a result and without an error (e.g. pure silence).
+          settle('no-speech');
         };
-        rec.onend = () => setListening(false);
-        ref.current = rec;
+        recRef.current = rec;
         rec.start();
         setListening(true);
+        // Safety net: some browsers never fire onerror/onend.
+        s.timer = window.setTimeout(() => {
+          settle('timeout');
+          try {
+            rec.abort();
+          } catch {
+            /* noop */
+          }
+        }, 20000);
       } catch {
-        setListening(false);
-        onError?.('start-failed');
+        settle('start-failed');
       }
     },
     [],
   );
+
   const stop = useCallback(() => {
+    const s = sessionRef.current;
+    if (s) {
+      if (s.timer) window.clearTimeout(s.timer);
+      s.handled = true; // deliberate stop — never surface as an error
+    }
     try {
-      ref.current?.stop();
+      recRef.current?.stop();
     } catch {
       /* noop */
     }
     setListening(false);
   }, []);
+
+  // Release the microphone when the game screen unmounts.
+  useEffect(
+    () => () => {
+      const s = sessionRef.current;
+      if (s) {
+        if (s.timer) window.clearTimeout(s.timer);
+        s.handled = true;
+      }
+      try {
+        recRef.current?.abort?.();
+      } catch {
+        /* noop */
+      }
+    },
+    [],
+  );
+
   return { supported, listening, start, stop };
 }
 
@@ -103,8 +189,17 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
   const [finished, setFinished] = useState(false);
   const [typeInput, setTypeInput] = useState('');
   const [selfReport, setSelfReport] = useState(false);
+  const [srError, setSrError] = useState<string | null>(null);
 
   const sr = useSpeechRecognition();
+
+  // Surface microphone errors instead of failing silently; after a persistent
+  // failure offer the self-assessment fallback so the mode is never a dead end.
+  const handleSrError = useCallback((code: string) => {
+    if (code === 'aborted') return;
+    setSrError(SR_ERRORS[code] ?? SR_ERRORS.error);
+    if (code !== 'no-speech' && code !== 'timeout') setSelfReport(true);
+  }, []);
 
   const newQuestion = useCallback(() => {
     const q = makeQuestion(
@@ -121,6 +216,7 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
     setFeedback(null);
     setTypeInput('');
     setSelfReport(false);
+    setSrError(null);
   }, [mode, progress, effectiveModules, effectiveDifficulty]);
 
   // Generate the first question on mount.
@@ -192,18 +288,25 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
 
   const handleSpeakResult = (text: string) => {
     if (!question || locked) return;
-    const correct = isCloseMatch(text, question.correctText, 0.6);
+    const said = (text || '').trim();
+    const norm = normalize(said);
+    // Accept a transcript that came back as digits ("21") as well as words.
+    const correct = /^\d+$/.test(norm)
+      ? Number(norm) === question.value
+      : isCloseMatch(said, question.correctText, 0.6);
+    setSrError(null);
+    setSelfReport(false);
     recordAnswer(question.value, correct, 'speak');
     setLocked(true);
     setScore((s) => s + (correct ? 1 : 0));
     if (!correct) {
-      setMistakes((m) => [...m, { value: question.value, russian: question.russian, yourAnswer: text || '—' }]);
+      setMistakes((m) => [...m, { value: question.value, russian: question.russian, yourAnswer: said || '—' }]);
     }
     setFeedback({
       correct,
       message: correct
         ? 'Aynan to‘g‘ri! Ajoyib talaffuz. 🎙️'
-        : `Siz aytdingiz: «${text || '—'}». To‘g‘ri: ${question.correctText}.`,
+        : `Siz aytdingiz: «${said || '—'}». To‘g‘ri: ${question.correctText}.`,
     });
   };
 
@@ -379,21 +482,56 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
                 </div>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => sr.start(handleSpeakResult)}
-                disabled={locked || sr.listening}
-                className={`relative mx-auto flex h-24 w-24 items-center justify-center rounded-full text-white transition active:scale-95 ${
-                  sr.listening
-                    ? 'bg-rose-500'
-                    : 'bg-gradient-to-br from-indigo-500 to-violet-500 shadow-glow'
-                }`}
-              >
-                {sr.listening && <span className="absolute inset-0 rounded-full bg-rose-400/40 animate-pulse-ring" />}
-                {sr.listening ? <MicOff className="h-9 w-9 animate-pulse" /> : <Mic className="h-9 w-9" />}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSrError(null);
+                    setSelfReport(false);
+                    sr.start(handleSpeakResult, handleSrError);
+                  }}
+                  disabled={locked || sr.listening}
+                  className={`relative mx-auto flex h-24 w-24 items-center justify-center rounded-full text-white transition active:scale-95 ${
+                    sr.listening
+                      ? 'bg-rose-500'
+                      : 'bg-gradient-to-br from-indigo-500 to-violet-500 shadow-glow'
+                  }`}
+                >
+                  {sr.listening && <span className="absolute inset-0 rounded-full bg-rose-400/40 animate-pulse-ring" />}
+                  {sr.listening ? <MicOff className="h-9 w-9 animate-pulse" /> : <Mic className="h-9 w-9" />}
+                </button>
+                {sr.listening && <p className="mt-3 text-sm text-rose-500">Tinglanmoqda… gapiring!</p>}
+                {srError && (
+                  <p
+                    role="alert"
+                    className="mx-auto mt-4 max-w-md rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-600 dark:bg-rose-500/10 dark:text-rose-300"
+                  >
+                    {srError}
+                  </p>
+                )}
+                {selfReport && !locked && (
+                  <div className="mx-auto mt-4 max-w-md rounded-xl bg-amber-50 p-4 text-sm text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+                    Mikrofondan foydalanib bo‘lmadi. O‘zingizni baholang:
+                    <div className="mt-3 flex justify-center gap-3">
+                      <button
+                        type="button"
+                        className="gradient-btn"
+                        onClick={() => handleSpeakResult(question.correctText)}
+                      >
+                        <CheckCircle2 className="h-4 w-4" /> To‘g‘ri aytdim
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-btn"
+                        onClick={() => handleSpeakResult('__wrong__')}
+                      >
+                        <XCircle className="h-4 w-4" /> Xato qildim
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
-            {sr.listening && <p className="mt-3 text-sm text-rose-500">Tinglanmoqda… gapiring!</p>}
           </div>
         )}
 
