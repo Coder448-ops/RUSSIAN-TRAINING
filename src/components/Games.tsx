@@ -4,7 +4,6 @@ import {
   ArrowRight,
   RotateCcw,
   Headphones,
-  Type as TypeIcon,
   MessageSquare,
 } from 'lucide-react';
 import type { Difficulty, GameMode, ModuleId } from '../types';
@@ -18,7 +17,6 @@ import { OptionButton, SpeakerButton, FeedbackBanner, Badge } from './ui';
 const MODE_LABELS: Record<GameMode, string> = {
   listen: "Eshitib tanlang",
   recognize: "Sonni tanib oling",
-  type: "Yozib ko'ring",
   random: "Aralash savollar",
 };
 
@@ -46,7 +44,6 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
   const [selected, setSelected] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ correct: boolean; message: string } | null>(null);
   const [finished, setFinished] = useState(false);
-  const [typeInput, setTypeInput] = useState('');
 
   const newQuestion = useCallback(() => {
     const q = makeQuestion(
@@ -61,7 +58,6 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
     setSelected(null);
     setLocked(false);
     setFeedback(null);
-    setTypeInput('');
   }, [mode, progress, effectiveModules, effectiveDifficulty]);
 
   // Generate the first question on mount.
@@ -113,21 +109,6 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
         : question.mode === 'listen'
           ? `To‘g‘ri javob: ${question.value} (${question.russian}).`
           : `To‘g‘ri javob: ${question.correctText}.`,
-    });
-  };
-
-  const handleType = () => {
-    if (!question || locked) return;
-    const correct = normalize(typeInput) === normalize(question.correctText);
-    recordAnswer(question.value, correct, 'type');
-    setLocked(true);
-    setScore((s) => s + (correct ? 1 : 0));
-    if (!correct) {
-      setMistakes((m) => [...m, { value: question.value, russian: question.russian, yourAnswer: typeInput }]);
-    }
-    setFeedback({
-      correct,
-      message: correct ? 'To‘g‘ri! Zo‘r yozdingiz. ✍️' : `To‘g‘ri yozilishi: ${question.correctText}.`,
     });
   };
 
@@ -196,7 +177,6 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
         <Badge tone="indigo">
           {question.mode === 'listen' && <Headphones className="h-3.5 w-3.5" />}
           {question.mode === 'recognize' && <MessageSquare className="h-3.5 w-3.5" />}
-          {question.mode === 'type' && <TypeIcon className="h-3.5 w-3.5" />}
           {MODE_LABELS[question.mode]}
         </Badge>
       }
@@ -229,14 +209,6 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
                 <SpeakerButton text={question.russian} size="sm" label="Eshitish" />
               </div>
             </>
-          ) : question.mode === 'type' ? (
-            <>
-              <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">Rus tilida yozing</p>
-              <div className="text-7xl font-extrabold gradient-text">{question.value}</div>
-              <div className="mt-3">
-                <SpeakerButton text={question.russian} size="sm" label="Eshitish" />
-              </div>
-            </>
           ) : null}
         </div>
 
@@ -252,27 +224,6 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
             ))}
           </div>
         )}
-
-        {/* TYPE */}
-        {question.mode === 'type' && (
-          <div>
-            <input
-              autoFocus
-              value={typeInput}
-              onChange={(e) => setTypeInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !locked && handleType()}
-              placeholder="Masalan: двадцать один"
-              className="input font-cyrillic text-center text-lg"
-              disabled={locked}
-            />
-            {!locked && (
-              <button type="button" onClick={handleType} className="gradient-btn mt-3 w-full">
-                Tekshirish
-              </button>
-            )}
-          </div>
-        )}
-
 
         {/* FEEDBACK */}
         {feedback && (

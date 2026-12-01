@@ -30,7 +30,7 @@ const DIFFICULTIES: { id: Difficulty; label: string }[] = [
 
 const COUNTS = [0, 5, 10, 20, 30];
 
-// "speak" stays listed only so results saved before its removal still render.
+// "speak" / "type" stay listed only so results saved before their removal still render.
 const MODE_LABEL: Record<string, string> = {
   listen: 'Eshitish',
   recognize: 'Tanib olish',

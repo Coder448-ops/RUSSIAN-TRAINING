@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Headphones, MessageSquare, Type as TypeIcon, Shuffle, Play, Lock, Check, Sparkles } from 'lucide-react';
+import { Headphones, MessageSquare, Shuffle, Play, Lock, Check, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { MODULES } from '../lib/numbers';
@@ -10,7 +10,6 @@ import { Card, Badge } from '../components/ui';
 const MODES: { mode: GameMode; title: string; desc: string; icon: any; color: string }[] = [
   { mode: 'listen', title: "Eshitib tanlang", desc: "Ruscha sonni eshiting va to'g'ri raqamni tanlang.", icon: Headphones, color: 'from-indigo-500 to-blue-500' },
   { mode: 'recognize', title: "Sonni tanib oling", desc: "Raqamni ko'ring va uning ruscha yozilishini tanlang.", icon: MessageSquare, color: 'from-violet-500 to-fuchsia-500' },
-  { mode: 'type', title: "Yozib ko'ring", desc: "Raqamning ruscha yozilishini yozing.", icon: TypeIcon, color: 'from-emerald-500 to-teal-500' },
   { mode: 'random', title: 'Aralash mashq', desc: "Barcha turlardan tasodifiy savollar.", icon: Shuffle, color: 'from-amber-500 to-orange-500' },
 ];
 

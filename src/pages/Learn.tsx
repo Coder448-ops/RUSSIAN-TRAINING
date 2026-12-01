@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Lock, BookOpen, Headphones, MessageSquare, Type as TypeIcon, Shuffle, GraduationCap } from 'lucide-react';
+import { Lock, BookOpen, Headphones, MessageSquare, Shuffle, GraduationCap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { MODULES } from '../lib/numbers';
@@ -12,7 +12,6 @@ import { Card, ProgressBar, Badge, SpeakerButton } from '../components/ui';
 const PRACTICE = [
   { mode: 'listen', label: "Eshitib tanlang", icon: Headphones },
   { mode: 'recognize', label: "Tanib oling", icon: MessageSquare },
-  { mode: 'type', label: "Yozib ko'ring", icon: TypeIcon },
   { mode: 'random', label: 'Aralash', icon: Shuffle },
 ] as const;
 

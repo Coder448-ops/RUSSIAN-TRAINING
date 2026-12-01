@@ -8,10 +8,9 @@ va o‘quv materiallari — **ruscha**.
 ## Imkoniyatlar
 
 - **5 ta o‘quv moduli**: 0–10, 11–20, 20–100, 100–1000, 1000 va undan katta sonlar.
-- **4 ta o‘yin rejimi**:
+- **3 ta o‘yin rejimi**:
   - *Eshitib tanlang* — ruscha sonni eshitib, to‘g‘ri raqamni tanlang.
   - *Sonni tanib oling* — raqamni ko‘rib, ruscha yozilishini tanlang.
-  - *Yozib ko‘ring* — raqamning ruscha yozilishini yozing.
   - *Aralash mashq* — barcha turlardan tasodifiy savollar.
 - **Aqlli qiyinlik tizimi**: sonlar bilan ishlash, xato qilingan sonlarni ko‘proq takrorlash,
   modullarni bosqichma-bosqich ochish.

@@ -28,7 +28,7 @@ function greeting(): string {
   return 'Xayrli oqshom';
 }
 
-// "speak" stays listed only so results saved before its removal still render.
+// "speak" / "type" stay listed only so results saved before their removal still render.
 const MODE_LABEL: Record<string, string> = {
   listen: 'Eshitish',
   recognize: 'Tanib olish',

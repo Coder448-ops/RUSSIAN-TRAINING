@@ -1,6 +1,6 @@
 export type ModuleId = 'm1' | 'm2' | 'm3' | 'm4' | 'm5';
 
-export type GameMode = 'listen' | 'recognize' | 'type' | 'random';
+export type GameMode = 'listen' | 'recognize' | 'random';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 

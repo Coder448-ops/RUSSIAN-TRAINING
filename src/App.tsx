@@ -8,7 +8,7 @@ import { GameScreen } from './components/Games';
 import { useApp } from './context/AppContext';
 import type { GameMode, ModuleId } from './types';
 
-const VALID_MODES: GameMode[] = ['listen', 'recognize', 'type', 'random'];
+const VALID_MODES: GameMode[] = ['listen', 'recognize', 'random'];
 
 function GameRoute() {
   const { mode } = useParams<{ mode: string }>();

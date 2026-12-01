@@ -10,7 +10,7 @@ export interface QuizQuestion {
   mode: GameMode;
   value: number;
   russian: string;
-  /** Display choices for multiple-choice modes (empty for type). */
+  /** Display choices for multiple-choice modes (empty when the mode has none). */
   choices: string[];
   /** Parallel numeric values when mode === 'listen' (empty otherwise). */
   choiceValues: number[];
@@ -27,7 +27,7 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-const ALL_MODES: GameMode[] = ['listen', 'recognize', 'type'];
+const ALL_MODES: GameMode[] = ['listen', 'recognize'];
 
 export function makeQuestion(
   mode: GameMode,
@@ -73,7 +73,7 @@ export function makeQuestion(
     };
   }
 
-  // type
+  // Fallback: no choices.
   return {
     mode: chosenMode,
     value,
