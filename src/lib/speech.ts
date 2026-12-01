@@ -52,11 +52,21 @@ export function isSpeaking(): boolean {
   return speaking;
 }
 
+/** Pending speak() issued right after cancel() — cleared by cancelSpeech(). */
+let pendingSpeak: ReturnType<typeof setTimeout> | null = null;
+
 /** Speak arbitrary text in the given BCP-47 language with a system voice. */
 export function speakText(text: string, langTag: string, opts: SpeakOptions = {}): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
   if (!text) return false;
   try {
+    // Chrome can drop speak() when it is called synchronously right after
+    // cancel() — schedule it a tick later and track it so a subsequent
+    // cancelSpeech() can still discard it.
+    if (pendingSpeak !== null) {
+      clearTimeout(pendingSpeak);
+      pendingSpeak = null;
+    }
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = langTag;
@@ -76,7 +86,14 @@ export function speakText(text: string, langTag: string, opts: SpeakOptions = {}
       speaking = false;
       opts.onError?.();
     };
-    window.speechSynthesis.speak(u);
+    pendingSpeak = setTimeout(() => {
+      pendingSpeak = null;
+      try {
+        window.speechSynthesis.speak(u);
+      } catch {
+        opts.onError?.();
+      }
+    }, 50);
     return true;
   } catch {
     return false;
@@ -89,6 +106,11 @@ export function speakRussian(text: string, opts: SpeakOptions = {}): boolean {
 }
 
 export function cancelSpeech(): void {
+  // Discard a speak() that is still waiting on its post-cancel tick.
+  if (pendingSpeak !== null) {
+    clearTimeout(pendingSpeak);
+    pendingSpeak = null;
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
     speaking = false;

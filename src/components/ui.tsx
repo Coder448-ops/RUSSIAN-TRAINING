@@ -25,6 +25,25 @@ export function SpeakerButton({ text, value, size = 'md', variant = 'soft', clas
   const [playing, setPlaying] = React.useState(false);
   // AI clips don't need speechSynthesis support.
   const supported = value !== undefined || ttsSupported();
+  // Absolute cap so the icon can never spin forever if an end/error event
+  // is lost (longest chain at 0.5× ≈ 14s → 20s covers every case).
+  const safetyRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(
+    () => () => {
+      if (safetyRef.current) clearTimeout(safetyRef.current);
+    },
+    [],
+  );
+
+  const armSafety = () => {
+    if (safetyRef.current) clearTimeout(safetyRef.current);
+    safetyRef.current = setTimeout(() => setPlaying(false), 20000);
+  };
+  const done = () => {
+    if (safetyRef.current) clearTimeout(safetyRef.current);
+    setPlaying(false);
+  };
 
   const sizeMap = {
     sm: 'h-8 w-8',
@@ -42,7 +61,7 @@ export function SpeakerButton({ text, value, size = 'md', variant = 'soft', clas
 
   const onClick = () => {
     if (!supported) return;
-    const done = () => setPlaying(false);
+    armSafety();
     if (value !== undefined) {
       // Primary path: generated AI audio for the exact number.
       playNumber(lang, value, {
@@ -59,6 +78,7 @@ export function SpeakerButton({ text, value, size = 'md', variant = 'soft', clas
       rate: progress.teacher.rate,
       onStart: () => setPlaying(true),
       onEnd: done,
+      onError: done,
     });
     if (!ok) done();
   };

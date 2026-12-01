@@ -6,6 +6,15 @@
  *   • single clip  → `<audio>` element (browser HTTP cache keeps it local)
  *   • multi clip   → Web Audio buffer chain, gapless concatenation
  * Fallback: `speechSynthesis` system voice (also the explicit "system" choice).
+ *
+ * Hardening (bug fixes):
+ *   • `playToken` invalidates in-flight loads/schedulers so a stopped
+ *     playback can never start late and talk over the next question.
+ *   • A suspended AudioContext can no longer hang playback forever:
+ *     `resume()` races a timeout and a non-running context falls back to
+ *     system speech instead of going silent.
+ *   • Media-element error paths are guarded so the fallback fires exactly
+ *     once, and `stopNumberAudio()` also cancels any system-speech fallback.
  */
 
 import { CONTENT, resolveVoice } from './content';
@@ -41,6 +50,20 @@ const bufferCache = new Map<string, AudioBuffer>();
 let activeSources: AudioBufferSourceNode[] = [];
 let endTimer: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * Monotonic playback generation. Bumped by every stop/play so async work
+ * started for an older request can detect it has been superseded.
+ */
+let playToken = 0;
+
+/** Thrown when async playback work was superseded — must be silent. */
+class StaleAbort extends Error {
+  constructor() {
+    super('playback superseded');
+    this.name = 'StaleAbort';
+  }
+}
+
 function clearTimers(): void {
   if (endTimer !== null) {
     clearTimeout(endTimer);
@@ -48,8 +71,9 @@ function clearTimers(): void {
   }
 }
 
-/** Stop everything currently playing. Safe to call repeatedly. */
+/** Stop everything currently playing (AI clips AND system-speech fallback). */
 export function stopNumberAudio(): void {
+  playToken++;
   clearTimers();
   if (htmlAudio) {
     try {
@@ -73,6 +97,9 @@ export function stopNumberAudio(): void {
     }
   }
   activeSources = [];
+  // A fallback spoken for the previous number must not keep talking
+  // over the next question (e.g. listen → recognize transitions).
+  cancelSpeech();
 }
 
 /* ------------------------------------------------------------------ *
@@ -93,25 +120,61 @@ async function loadBuffer(url: string): Promise<AudioBuffer> {
 
 function ensureCtx(): AudioContext {
   if (!ctx) {
-    const Ctor: typeof AudioContext =
-      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const Ctor: typeof AudioContext | undefined =
+      typeof window !== 'undefined'
+        ? window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+        : undefined;
+    if (!Ctor) throw new Error('Web Audio unavailable');
     ctx = new Ctor();
   }
   return ctx;
+}
+
+/** Max time to wait for AudioContext.resume() before treating it as blocked. */
+const RESUME_TIMEOUT_MS = 600;
+
+async function ensureRunning(audioCtx: AudioContext): Promise<void> {
+  if (audioCtx.state === 'running') return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('audio context resume timed out')), RESUME_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([audioCtx.resume(), timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+  // A context outside a user gesture can stay 'suspended' even after a
+  // resolved resume() — never let playback hang silently in that state.
+  // (state read via helper: TS can't see mutations through resume().)
+  const stateNow = (): AudioContextState => audioCtx.state;
+  if (stateNow() !== 'running') {
+    throw new Error(`audio context blocked (${stateNow()})`);
+  }
 }
 
 /* ------------------------------------------------------------------ *
  *  Fallback: system voice
  * ------------------------------------------------------------------ */
 
-function speakFallback(lang: keyof typeof CONTENT | string, value: number, opts: PlayNumberOptions): void {
+function speakFallback(lang: string, value: number, opts: PlayNumberOptions): void {
   const content = CONTENT[lang as 'ru' | 'en'];
+  const text = content.word(value);
+  if (!text) {
+    // Nothing sensible to speak (invalid value) — report failure.
+    opts.onError?.();
+    return;
+  }
   opts.onFallback?.();
-  speakText(content.word(value), content.speechLang, {
+  const ok = speakText(text, content.speechLang, {
     rate: clampRate(opts.rate),
     onEnd: opts.onEnd,
     onError: opts.onError,
   });
+  // speakText only wires its callbacks when it actually accepted the text;
+  // if the system voice is unavailable, surface the failure.
+  if (!ok) opts.onError?.();
 }
 
 /* ------------------------------------------------------------------ *
@@ -120,7 +183,7 @@ function speakFallback(lang: keyof typeof CONTENT | string, value: number, opts:
 
 /**
  * Play a number with the selected voice. Returns immediately.
- * Always resolves to *some* audible output (AI clip or system speech)
+ * Always produces *some* audible output (AI clip or system speech)
  * unless both mechanisms fail — then `onError` fires.
  */
 export function playNumber(
@@ -128,8 +191,8 @@ export function playNumber(
   value: number,
   opts: PlayNumberOptions = {},
 ): void {
-  stopNumberAudio();
-  cancelSpeech();
+  stopNumberAudio(); // bumps playToken, clears timers, cancels speech
+  const token = playToken;
 
   const content = CONTENT[lang];
   const voice = resolveVoice(lang, opts.voice);
@@ -151,20 +214,23 @@ export function playNumber(
   const urls = parts.map((p) => numberAudioUrl(lang, voice, p));
 
   if (urls.length === 1) {
-    playSingle(urls[0], rate, lang, value, opts);
+    playSingle(urls[0], rate, lang, value, opts, token);
     return;
   }
 
-  playChain(urls, rate)
+  playChain(urls, rate, token)
     .then((totalMs) => {
+      if (token !== playToken) return; // superseded while resolving
       opts.onStart?.();
       endTimer = setTimeout(() => {
         endTimer = null;
+        if (token !== playToken) return;
         opts.onEnd?.();
       }, totalMs + 80);
     })
-    .catch(() => {
-      // Any missing clip → speak the whole number instead.
+    .catch((err: unknown) => {
+      if (err instanceof StaleAbort || token !== playToken) return; // silent
+      // Missing clip / blocked context → speak the whole number instead.
       opts.onStart?.();
       speakFallback(lang, value, opts);
     });
@@ -173,56 +239,69 @@ export function playNumber(
 function playSingle(
   url: string,
   rate: number,
-  lang: 'ru' | 'en',
+  lang: string,
   value: number,
   opts: PlayNumberOptions,
+  token: number,
 ): void {
   const el = new Audio(url);
   htmlAudio = el;
   el.playbackRate = rate;
   let started = false;
+  let fallbackFired = false;
+
+  const alive = (): boolean => token === playToken;
+
+  // Exactly one fallback per attempt, never after a stop.
+  const fallbackOnce = (): void => {
+    if (fallbackFired || !alive()) return;
+    fallbackFired = true;
+    if (!started) {
+      started = true;
+      opts.onStart?.();
+    }
+    speakFallback(lang, value, opts);
+  };
 
   el.onplay = () => {
+    if (!alive()) return;
     started = true;
     opts.onStart?.();
   };
   el.onended = () => {
+    if (!alive()) return;
     if (htmlAudio === el) htmlAudio = null;
     opts.onEnd?.();
   };
   el.onerror = () => {
     if (htmlAudio === el) htmlAudio = null;
-    if (!started) {
-      opts.onStart?.();
-      speakFallback(lang, value, opts);
-    } else {
-      opts.onError?.();
-    }
+    if (!alive()) return;
+    // Network/format error before or during playback → guarantee audio.
+    fallbackOnce();
   };
 
   el.play().catch(() => {
     // Autoplay blocked or file missing.
     if (htmlAudio === el) htmlAudio = null;
-    opts.onStart?.();
-    speakFallback(lang, value, opts);
+    if (!alive()) return;
+    fallbackOnce();
   });
 }
 
 /** Gapless concatenation of several clips via Web Audio scheduling. */
-async function playChain(urls: string[], rate: number): Promise<number> {
+async function playChain(urls: string[], rate: number, token: number): Promise<number> {
   const audioCtx = ensureCtx();
-  if (audioCtx.state === 'suspended') {
-    try {
-      await audioCtx.resume();
-    } catch {
-      /* ignore — resume may still succeed on next gesture */
-    }
-  }
+
+  // Never hang on a suspended context (no user gesture yet).
+  await ensureRunning(audioCtx);
 
   const buffers: AudioBuffer[] = [];
   for (const u of urls) {
+    if (token !== playToken) throw new StaleAbort();
     buffers.push(await loadBuffer(u)); // throws → caller falls back
   }
+  if (token !== playToken) throw new StaleAbort();
+  if (audioCtx.state !== 'running') throw new Error('audio context not running');
 
   // Stop any previous chain before scheduling a new one.
   for (const s of activeSources) {
@@ -254,7 +333,12 @@ export function preloadNumberAudio(lang: 'ru' | 'en', value: number, voice?: str
   if (v === 'system') return;
   const parts = CONTENT[lang].parts(value);
   if (parts.length < 2) return; // single files rely on HTTP cache via <audio>
-  const audioCtx = ensureCtx();
+  let audioCtx: AudioContext;
+  try {
+    audioCtx = ensureCtx();
+  } catch {
+    return;
+  }
   for (const p of parts) {
     const url = numberAudioUrl(lang, v, p);
     if (bufferCache.has(url)) continue;

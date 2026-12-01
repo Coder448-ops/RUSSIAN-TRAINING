@@ -50,17 +50,16 @@ def synthesize_float(voice: PiperVoice, text: str) -> np.ndarray:
     return np.concatenate(chunks)
 
 
-def trim_tail(audio: np.ndarray, keep_s: float = 0.12) -> np.ndarray:
-    """Trim trailing near-silence (keeps concatenation tight but natural)."""
+def trim_silence(audio: np.ndarray, sr: int, lead_ms: int = 30, trail_ms: int = 60) -> np.ndarray:
+    """Trim leading/trailing near-silence so chained clips flow tightly."""
     if audio.size == 0:
         return audio
-    thresh = 0.01
-    idx = np.where(np.abs(audio) > thresh)[0]
+    idx = np.where(np.abs(audio) > 0.01)[0]
     if idx.size == 0:
         return audio
-    end = min(audio.size, idx[-1] + int(keep_s * 22050))  # upper-bound pad
-    # exact pad using actual sample rate handled by caller length below
-    return audio[: max(idx[-1] + 1, min(audio.size, end))]
+    start = max(0, idx[0] - int(lead_ms * sr / 1000))
+    end = min(audio.size, idx[-1] + int(trail_ms * sr / 1000))
+    return audio[start:end]
 
 
 def encode_mp3(audio: np.ndarray, sample_rate: int, path: Path) -> None:
@@ -132,12 +131,10 @@ def main() -> int:
             if audio.size == 0:
                 print(f"EMPTY synth: {e['path']} :: {e['text']!r}", file=sys.stderr)
                 return 1
-            # trim trailing silence proportionally to sample rate
-            thresh = 0.01
-            idx = np.where(np.abs(audio) > thresh)[0]
-            if idx.size:
-                pad = int(0.10 * sr)
-                audio = audio[: min(audio.size, idx[-1] + pad)]
+            audio = trim_silence(audio, sr)
+            if audio.size == 0:
+                print(f"ALL-SILENT synth: {e['path']} :: {e['text']!r}", file=sys.stderr)
+                return 1
             encode_mp3(audio, sr, out)
             done += 1
             if done % 200 == 0:
