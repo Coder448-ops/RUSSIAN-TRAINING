@@ -1,9 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { GameMode, ModuleId, ProgressState, TeacherConfig } from '../types';
+import type { GameMode, LangId, ModuleId, ProgressState, TeacherConfig } from '../types';
 import {
   clearProgress,
   defaultProgress,
+  loadLang,
   loadProgress,
+  saveLang,
   saveProgress,
   todayKey,
 } from '../lib/storage';
@@ -12,6 +14,9 @@ import { computeMastery, isUnlocked, MODULE_ORDER, recomputeUnlocks } from '../l
 type Theme = 'light' | 'dark';
 
 interface AppContextValue {
+  /** Active learning language — UI stays Uzbek, content is ru/en */
+  lang: LangId;
+  setLang: (lang: LangId) => void;
   theme: Theme;
   toggleTheme: () => void;
   progress: ProgressState;
@@ -58,7 +63,9 @@ function groupsForWeakness(progress: ProgressState) {
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
-  const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
+  // Active language; progress always corresponds to this language.
+  const [lang, setLangState] = useState<LangId>(() => loadLang());
+  const [progress, setProgress] = useState<ProgressState>(() => loadProgress(loadLang()));
 
   useEffect(() => {
     if (theme === 'dark') document.documentElement.classList.add('dark');
@@ -70,9 +77,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [theme]);
 
+  // Persist progress for the ACTIVE language only.
   useEffect(() => {
-    saveProgress(progress);
-  }, [progress]);
+    saveProgress(lang, progress);
+  }, [progress, lang]);
+
+  const setLang = useCallback((next: LangId) => {
+    // Persist the choice and swap in the other language's independent progress.
+    saveLang(next);
+    setLangState(next);
+    setProgress(loadProgress(next));
+  }, []);
 
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
 
@@ -117,9 +132,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetProgress = useCallback(() => {
-    clearProgress();
+    clearProgress(lang);
     setProgress(defaultProgress());
-  }, []);
+  }, [lang]);
 
   const updateTeacher = useCallback((partial: Partial<TeacherConfig>) => {
     setProgress((prev) => ({ ...prev, teacher: { ...prev.teacher, ...partial } }));
@@ -147,6 +162,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value: AppContextValue = {
+    lang,
+    setLang,
     theme,
     toggleTheme,
     progress,

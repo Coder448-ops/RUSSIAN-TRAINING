@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { MODULES } from '../lib/numbers';
+import { CONTENT } from '../lib/content';
 import { MODULE_ORDER } from '../lib/difficulty';
 import { Card, StatCard, ProgressBar, Badge } from '../components/ui';
 
@@ -48,7 +48,10 @@ function timeAgo(ts: number): string {
 }
 
 export function Dashboard() {
-  const { progress, accuracy, masteryOf, isUnlocked, weakestGroups } = useApp();
+  const { progress, accuracy, masteryOf, isUnlocked, weakestGroups, lang, setLang } = useApp();
+  const content = CONTENT[lang];
+  const MODULES = content.modules;
+  const langWord = lang === 'ru' ? 'rus' : 'ingliz';
 
   const accuracyPct = Math.round(accuracy * 100);
   const unlockedCount = MODULE_ORDER.filter((m) => isUnlocked(m)).length;
@@ -67,10 +70,10 @@ export function Dashboard() {
             <Sparkles className="h-3.5 w-3.5" /> Shaxsiy o'qituvchi
           </div>
           <h1 className="font-display text-3xl font-extrabold sm:text-4xl">
-            {greeting()}! Keling, rus raqamlarini o‘rganamiz.
+            {greeting()}! Keling, {langWord} raqamlarini o‘rganamiz.
           </h1>
           <p className="mt-2 max-w-xl text-indigo-100">
-            Ruscha raqamlarni eshitib, ko‘rib va talaffuz qilib o‘rganing. Har bir son uchun talaffuz va
+            {content.shortLabel} raqamlarni eshitib, ko‘rib va talaffuz qilib o‘rganing. Har bir son uchun talaffuz va
             o‘zbekcha tushuntirish tayyor.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
@@ -82,6 +85,43 @@ export function Dashboard() {
             </Link>
           </div>
         </div>
+      </motion.section>
+
+      {/* Language selector — RU and EN are fully independent tracks */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.05 }}
+        className="space-y-2"
+      >
+        <div className="text-center text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          O‘rganish tili
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:max-w-lg sm:mx-auto">
+          {(['ru', 'en'] as const).map((id) => {
+            const c = CONTENT[id];
+            const active = lang === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setLang(id)}
+                className={`flex items-center justify-center gap-2 rounded-2xl border-2 px-4 py-3 font-semibold transition active:scale-[0.98] ${
+                  active
+                    ? 'border-indigo-500 bg-indigo-50 shadow-glow dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                }`}
+              >
+                <span className="text-xl leading-none">{c.flag}</span>
+                <span>{c.label}</span>
+                {active && <Badge tone="indigo">faol</Badge>}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-center text-xs text-slate-400 dark:text-slate-500">
+          Har bir til uchun modullar, talaffuz va progress alohida saqlanadi.
+        </p>
       </motion.section>
 
       {/* Stats */}

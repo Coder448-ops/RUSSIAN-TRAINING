@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Lock, BookOpen, Headphones, MessageSquare, Shuffle, GraduationCap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { MODULES } from '../lib/numbers';
+import { CONTENT } from '../lib/content';
 import { MODULE_ORDER } from '../lib/difficulty';
 import type { ModuleId } from '../types';
 import { NumberCard } from '../components/NumberCard';
@@ -16,18 +16,20 @@ const PRACTICE = [
 ] as const;
 
 export function Learn() {
-  const { isUnlocked, masteryOf } = useApp();
+  const { isUnlocked, masteryOf, lang } = useApp();
+  const MODULES = CONTENT[lang].modules;
   const [selected, setSelected] = useState<ModuleId>('m1');
   const module = MODULES.find((m) => m.id === selected)!;
   const unlocked = isUnlocked(selected);
   const mastery = masteryOf(selected);
+  const langWord = lang === 'ru' ? 'ruscha' : 'inglizcha';
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-white">O‘rganish markazi</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Har bir sonning ruscha yozilishi, talaffuzi va o‘zbekcha ma’nosini o‘rganing.
+          Har bir sonning {langWord} yozilishi, talaffuzi va o‘zbekcha ma’nosini o‘rganing.
         </p>
       </div>
 
@@ -103,7 +105,12 @@ export function Learn() {
           <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
             Sonlar ({module.numbers.length})
           </h3>
-          <SpeakerButton text={module.numbers[0]?.russian ?? ''} size="sm" label="Birinchi sonni eshiting" />
+          <SpeakerButton
+            text={module.numbers[0]?.words ?? ''}
+            value={module.numbers[0]?.value}
+            size="sm"
+            label="Birinchi sonni eshiting"
+          />
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {module.numbers.map((entry, i) => (

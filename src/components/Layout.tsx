@@ -28,7 +28,7 @@ function Logo() {
         <Sparkles className="h-5 w-5" />
       </div>
       <div className="leading-tight">
-        <div className="font-display text-lg font-bold text-slate-900 dark:text-white">Ruscha Raqamlar</div>
+        <div className="font-display text-lg font-bold text-slate-900 dark:text-white">Raqamlar</div>
         <div className="text-xs text-slate-500 dark:text-slate-400">Shaxsiy o'qituvchi</div>
       </div>
     </div>

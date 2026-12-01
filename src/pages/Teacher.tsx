@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { MODULES } from '../lib/numbers';
+import { CONTENT } from '../lib/content';
 import { MODULE_ORDER } from '../lib/difficulty';
 import type { Difficulty, ModuleId } from '../types';
 import { Card, Badge, ProgressBar, StatCard } from '../components/ui';
@@ -49,13 +49,16 @@ function timeAgo(ts: number): string {
 }
 
 export function Teacher() {
-  const { progress, isUnlocked, updateTeacher, setTrainingActive, resetProgress, masteryOf, accuracy, weakestGroups } =
+  const { progress, isUnlocked, updateTeacher, setTrainingActive, resetProgress, masteryOf, accuracy, weakestGroups, lang, setLang } =
     useApp();
   const teacher = progress.teacher;
+  const content = CONTENT[lang];
+  const MODULES = content.modules;
   const [confirmReset, setConfirmReset] = useState(false);
   const [customOn, setCustomOn] = useState(!!teacher.customRange);
   const [customMin, setCustomMin] = useState(teacher.customRange?.[0] ?? 1);
   const [customMax, setCustomMax] = useState(teacher.customRange?.[1] ?? 50);
+  const [rangeError, setRangeError] = useState<string | null>(null);
 
   const toggleModule = (id: ModuleId) => {
     if (!isUnlocked(id)) return;
@@ -65,10 +68,28 @@ export function Teacher() {
     updateTeacher({ modules: MODULE_ORDER.filter((m) => next.includes(m)) });
   };
 
+  // Switch learning language; reset voice to that language's default AI voice.
+  const switchLang = (next: 'ru' | 'en') => {
+    setLang(next);
+    const c = CONTENT[next];
+    if (!c.voices.some((v) => v.id === teacher.voice)) {
+      updateTeacher({ voice: c.defaultVoice });
+    }
+  };
+
   const applyCustomRange = () => {
     const lo = Math.max(0, Math.min(customMin, customMax));
-    const hi = Math.max(0, Math.max(customMin, customMax));
-    if (lo < hi) updateTeacher({ customRange: [lo, hi] });
+    const hi = Math.min(999_999, Math.max(customMin, customMax));
+    if (lo > 999_999 || customMin < 0 || customMax < 0) {
+      setRangeError('Diapazon 0 dan 999 999 gacha bo‘lishi kerak.');
+      return;
+    }
+    if (lo > hi) {
+      setRangeError('Minimal qiymat maksimal qiymatdan katta bo‘lmasligi kerak.');
+      return;
+    }
+    setRangeError(null);
+    updateTeacher({ customRange: [lo, hi] });
   };
 
   const accuracyPct = Math.round(accuracy * 100);
@@ -129,6 +150,76 @@ export function Teacher() {
           <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">Mashq sozlamalari</h2>
         </div>
 
+        {/* Language · Voice · Speed — configured BEFORE starting a session */}
+        <div className="mb-6 space-y-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+          <div className="grid gap-4 md:grid-cols-3">
+            <div>
+              <div className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Til</div>
+              <div className="flex gap-2">
+                {(['ru', 'en'] as const).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => switchLang(id)}
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                      lang === id
+                        ? 'border-indigo-500 bg-indigo-500 text-white'
+                        : 'border-slate-300 text-slate-600 hover:border-indigo-400 dark:border-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <span>{CONTENT[id].flag}</span> {CONTENT[id].shortLabel}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Ovoz</div>
+              <div className="flex flex-wrap gap-2">
+                {content.voices.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => updateTeacher({ voice: v.id })}
+                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      (teacher.voice || content.defaultVoice) === v.id
+                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+                        : 'border-slate-300 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between text-sm font-semibold text-slate-700 dark:text-slate-200">
+                <span>Tezlik</span>
+                <span className="tabular-nums text-indigo-600 dark:text-indigo-300">{teacher.rate.toFixed(2)}×</span>
+              </div>
+              <input
+                type="range"
+                min={0.5}
+                max={1.5}
+                step={0.05}
+                value={teacher.rate}
+                onChange={(e) => updateTeacher({ rate: Number(e.target.value) })}
+                className="w-full accent-indigo-500"
+                aria-label="Ovoz tezligi"
+              />
+              <div className="mt-0.5 flex justify-between text-[10px] text-slate-400">
+                <span>0.5× sekin</span>
+                <span>1.5× tez</span>
+              </div>
+            </div>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Ovozlar oldindan yaratilgan AI (Piper) fayllaridan ijro etiladi; «Tizim ovozi» brauzer sinteziga o‘tadi.
+            Tezlik barcha rejimlarda qo‘llanadi.
+          </p>
+        </div>
+
         <div className="grid gap-6 md:grid-cols-2">
           <div>
             <div className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Modullar</div>
@@ -170,26 +261,45 @@ export function Teacher() {
               </label>
             </div>
             {customOn && (
-              <div className="mt-2 flex items-center gap-2 text-sm">
-                <input
-                  type="number"
-                  value={customMin}
-                  min={0}
-                  onChange={(e) => setCustomMin(Number(e.target.value))}
-                  className="input w-24 py-2"
-                />
-                <span className="text-slate-400">dan</span>
-                <input
-                  type="number"
-                  value={customMax}
-                  min={0}
-                  onChange={(e) => setCustomMax(Number(e.target.value))}
-                  className="input w-24 py-2"
-                />
-                <span className="text-slate-400">gacha</span>
-                <button type="button" onClick={applyCustomRange} className="ghost-btn px-3 py-2 text-sm">
-                  Qo‘llash
-                </button>
+              <div className="mt-2 space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <input
+                    type="number"
+                    value={customMin}
+                    min={0}
+                    max={999999}
+                    onChange={(e) => setCustomMin(Number(e.target.value))}
+                    className="input w-24 py-2"
+                    aria-label="Minimal son"
+                  />
+                  <span className="text-slate-400">dan</span>
+                  <input
+                    type="number"
+                    value={customMax}
+                    min={0}
+                    max={999999}
+                    onChange={(e) => setCustomMax(Number(e.target.value))}
+                    className="input w-24 py-2"
+                    aria-label="Maksimal son"
+                  />
+                  <span className="text-slate-400">gacha</span>
+                  <button type="button" onClick={applyCustomRange} className="ghost-btn px-3 py-2 text-sm">
+                    Qo‘llash
+                  </button>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  0–999 999 oralig‘i. Savollar shu diapazon ichidan TANLANADI: {customMin}–{customMax} dan
+                  chiqmaydi.
+                </p>
+                {rangeError && (
+                  <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{rangeError}</p>
+                )}
+                {teacher.customRange && (
+                  <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    Faol diapazon: {teacher.customRange[0]} – {teacher.customRange[1]} (barcha rejimlarda qat’iy
+                    cheklov)
+                  </p>
+                )}
               </div>
             )}
           </div>

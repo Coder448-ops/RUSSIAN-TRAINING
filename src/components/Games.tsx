@@ -8,9 +8,8 @@ import {
 } from 'lucide-react';
 import type { Difficulty, GameMode, ModuleId } from '../types';
 import { useApp } from '../context/AppContext';
-import { getEntry } from '../lib/numbers';
-import { makeQuestion, normalize, type QuizQuestion } from '../lib/quiz';
-import { speakRussian } from '../lib/speech';
+import { makeQuestion, normalize, inRange, type QuizQuestion } from '../lib/quiz';
+import { playNumber, stopNumberAudio } from '../lib/audio';
 import { GameFrame, ResultSummary, type MistakeItem } from './GameFrame';
 import { OptionButton, SpeakerButton, FeedbackBanner, Badge } from './ui';
 
@@ -29,12 +28,17 @@ export interface GameScreenProps {
 }
 
 export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExit }: GameScreenProps) {
-  const { progress, recordAnswer, activeModules, isUnlocked } = useApp();
+  const { progress, recordAnswer, activeModules, isUnlocked, lang } = useApp();
   const requested = modules && modules.length ? modules : activeModules;
   // Respect module unlocking unless the teacher has unlocked everything.
   const unlockedOnly = progress.teacher.unlockedAll ? requested : requested.filter((m) => isUnlocked(m));
   const effectiveModules: ModuleId[] = unlockedOnly.length ? unlockedOnly : ['m1'];
   const effectiveDifficulty: Difficulty = difficulty ?? progress.teacher.difficulty;
+
+  // STRICT: when no explicit module was requested (?m=), the teacher's
+  // custom range governs the whole session — every question must lie in it.
+  const customRange =
+    modules && modules.length ? null : progress.teacher.customRange ?? null;
 
   const [question, setQuestion] = useState<QuizQuestion | null>(null);
   const [asked, setAsked] = useState(0);
@@ -44,21 +48,40 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
   const [selected, setSelected] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ correct: boolean; message: string } | null>(null);
   const [finished, setFinished] = useState(false);
+  // Listening choices stay hidden until the audio has actually started
+  // (never reveal anything before the learner could hear the number).
+  const [audioStarted, setAudioStarted] = useState(false);
 
   const newQuestion = useCallback(() => {
-    const q = makeQuestion(
+    let q = makeQuestion(
+      lang,
       mode,
       progress,
       effectiveModules,
       effectiveDifficulty,
-      modules ? null : progress.teacher.customRange,
+      customRange,
     );
+    // Belt & suspenders: validate EVERY generated number against the range
+    // before it is ever spoken; rebuild if anything slipped through.
+    if (customRange) {
+      for (let i = 0; i < 8 && !inRange(q.value, customRange); i++) {
+        q = makeQuestion(lang, mode, progress, effectiveModules, effectiveDifficulty, customRange);
+      }
+      if (!inRange(q.value, customRange)) {
+        // Last resort: clamp into range (still strictly inside).
+        const lo = customRange[0];
+        const hi = customRange[1];
+        const v = Math.min(hi, Math.max(lo, q.value));
+        q = makeQuestion(lang, 'recognize', progress, effectiveModules, effectiveDifficulty, [v, v]);
+      }
+    }
     setQuestion(q);
     setAsked((a) => a + 1);
     setSelected(null);
     setLocked(false);
     setFeedback(null);
-  }, [mode, progress, effectiveModules, effectiveDifficulty]);
+    setAudioStarted(false);
+  }, [lang, mode, progress, effectiveModules, effectiveDifficulty, customRange]);
 
   // Generate the first question on mount.
   useEffect(() => {
@@ -66,12 +89,33 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Auto-play audio for listen mode.
+  // Auto-play generated AI audio for listen mode (system-voice fallback).
   useEffect(() => {
-    if (question && question.mode === 'listen') {
-      const t = setTimeout(() => speakRussian(question.russian), 350);
-      return () => clearTimeout(t);
-    }
+    if (!question || question.mode !== 'listen') return;
+    let forced = false;
+    const reveal = () => {
+      if (!forced) {
+        forced = true;
+        setAudioStarted(true);
+      }
+    };
+    const t = setTimeout(() => {
+      playNumber(lang, question.value, {
+        voice: progress.teacher.voice,
+        rate: progress.teacher.rate,
+        onStart: reveal,
+        onEnd: reveal,
+        onError: reveal,
+      });
+    }, 300);
+    // Safety: show choices even if audio events never fire (max 2.5s).
+    const force = setTimeout(reveal, 2500);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(force);
+      stopNumberAudio();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question]);
 
   const finishIfDone = useCallback(() => {
@@ -100,14 +144,14 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
     setLocked(true);
     setScore((s) => s + (correct ? 1 : 0));
     if (!correct) {
-      setMistakes((m) => [...m, { value: question.value, russian: question.russian, yourAnswer }]);
+      setMistakes((m) => [...m, { value: question.value, words: question.words, yourAnswer }]);
     }
     setFeedback({
       correct,
       message: correct
         ? 'To‘g‘ri! Ajoyib. 👏'
         : question.mode === 'listen'
-          ? `To‘g‘ri javob: ${question.value} (${question.russian}).`
+          ? `To‘g‘ri javob: ${question.value} (${question.words}).`
           : `To‘g‘ri javob: ${question.correctText}.`,
     });
   };
@@ -166,6 +210,21 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
     return 'idle';
   };
 
+  const replayAudio = () => {
+    playNumber(lang, question.value, {
+      voice: progress.teacher.voice,
+      rate: progress.teacher.rate,
+      onStart: () => setAudioStarted(true),
+      onEnd: () => setAudioStarted(true),
+      onError: () => setAudioStarted(true),
+    });
+  };
+
+  // STRICT: listening choices are only revealed once the audio has started
+  // (or the safety timeout passed) — the answer is never shown early.
+  const choicesVisible = question.mode !== 'listen' || audioStarted;
+  const langWord = lang === 'ru' ? 'ruscha' : 'inglizcha';
+
   return (
     <GameFrame
       title={MODE_LABELS[mode]}
@@ -192,28 +251,33 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
           {question.mode === 'listen' ? (
             <>
               <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">Eshiting va raqamni tanlang</p>
-              <SpeakerButton text={question.russian} size="lg" variant="solid" />
+              <SpeakerButton text={question.words} value={question.value} size="lg" variant="solid" />
               <button
                 type="button"
-                onClick={() => speakRussian(question.russian)}
+                onClick={replayAudio}
                 className="mt-3 block w-full text-sm text-indigo-600 hover:underline dark:text-indigo-300"
               >
                 Qayta eshitish
               </button>
+              {!choicesVisible && (
+                <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">Tanlovlar yuklanmoqda…</p>
+              )}
             </>
           ) : question.mode === 'recognize' ? (
             <>
-              <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">Bu sonning ruscha yozilishini tanlang</p>
+              <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
+                Bu sonning {langWord} yozilishini tanlang
+              </p>
               <div className="text-7xl font-extrabold gradient-text">{question.value}</div>
               <div className="mt-3">
-                <SpeakerButton text={question.russian} size="sm" label="Eshitish" />
+                <SpeakerButton text={question.words} value={question.value} size="sm" label="Eshitish" />
               </div>
             </>
           ) : null}
         </div>
 
-        {/* CHOICES */}
-        {(question.mode === 'listen' || question.mode === 'recognize') && (
+        {/* CHOICES — listen choices only after the audio has started */}
+        {choicesVisible && (question.mode === 'listen' || question.mode === 'recognize') && (
           <div className="grid grid-cols-2 gap-3">
             {question.choices.map((c, i) => (
               <OptionButton key={i} state={optionState(i)} disabled={locked} onClick={() => handleChoice(i)}>

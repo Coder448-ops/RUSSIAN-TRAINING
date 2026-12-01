@@ -1,4 +1,4 @@
-/* Russian text-to-speech helpers. */
+/* Speech helpers: system TTS (speechSynthesis) for Russian and English. */
 
 let voiceCache: SpeechSynthesisVoice[] = [];
 let voicesReady = false;
@@ -18,13 +18,21 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   window.speechSynthesis.onvoiceschanged = () => loadVoices();
 }
 
-export function getRussianVoice(): SpeechSynthesisVoice | null {
+function findVoice(langTag: string): SpeechSynthesisVoice | null {
   const voices = loadVoices();
-  return (
-    voices.find((v) => v.lang === 'ru-RU') ||
-    voices.find((v) => v.lang?.toLowerCase().startsWith('ru')) ||
-    null
-  );
+  if (!voices.length) return null;
+  const exact = voices.find((v) => v.lang === langTag);
+  if (exact) return exact;
+  const loose = voices.find((v) => v.lang?.toLowerCase().startsWith(langTag.slice(0, 2)));
+  return loose || null;
+}
+
+export function getRussianVoice(): SpeechSynthesisVoice | null {
+  return findVoice('ru-RU');
+}
+
+export function getEnglishVoice(): SpeechSynthesisVoice | null {
+  return findVoice('en-US');
 }
 
 export function ttsSupported(): boolean {
@@ -36,6 +44,7 @@ export interface SpeakOptions {
   pitch?: number;
   onStart?: () => void;
   onEnd?: () => void;
+  onError?: () => void;
 }
 
 let speaking = false;
@@ -43,15 +52,15 @@ export function isSpeaking(): boolean {
   return speaking;
 }
 
-/** Speaks a whole Russian number/phrase using ru-RU when available. */
-export function speakRussian(text: string, opts: SpeakOptions = {}): boolean {
+/** Speak arbitrary text in the given BCP-47 language with a system voice. */
+export function speakText(text: string, langTag: string, opts: SpeakOptions = {}): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
   if (!text) return false;
   try {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ru-RU';
-    const v = getRussianVoice();
+    u.lang = langTag;
+    const v = findVoice(langTag);
     if (v) u.voice = v;
     u.rate = opts.rate ?? 0.85;
     u.pitch = opts.pitch ?? 1;
@@ -65,6 +74,7 @@ export function speakRussian(text: string, opts: SpeakOptions = {}): boolean {
     };
     u.onerror = () => {
       speaking = false;
+      opts.onError?.();
     };
     window.speechSynthesis.speak(u);
     return true;
@@ -73,9 +83,16 @@ export function speakRussian(text: string, opts: SpeakOptions = {}): boolean {
   }
 }
 
+/** Speaks a whole Russian number/phrase using ru-RU when available. */
+export function speakRussian(text: string, opts: SpeakOptions = {}): boolean {
+  return speakText(text, 'ru-RU', opts);
+}
+
 export function cancelSpeech(): void {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
     speaking = false;
   }
 }
+
+void voicesReady;

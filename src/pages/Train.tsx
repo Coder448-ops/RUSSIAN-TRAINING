@@ -7,10 +7,10 @@ import { MODULE_ORDER } from '../lib/difficulty';
 import type { Difficulty, GameMode, ModuleId } from '../types';
 import { Card, Badge } from '../components/ui';
 
-const MODES: { mode: GameMode; title: string; desc: string; icon: any; color: string }[] = [
-  { mode: 'listen', title: "Eshitib tanlang", desc: "Ruscha sonni eshiting va to'g'ri raqamni tanlang.", icon: Headphones, color: 'from-indigo-500 to-blue-500' },
-  { mode: 'recognize', title: "Sonni tanib oling", desc: "Raqamni ko'ring va uning ruscha yozilishini tanlang.", icon: MessageSquare, color: 'from-violet-500 to-fuchsia-500' },
-  { mode: 'random', title: 'Aralash mashq', desc: "Barcha turlardan tasodifiy savollar.", icon: Shuffle, color: 'from-amber-500 to-orange-500' },
+const MODES: { mode: GameMode; title: string; desc: (langWord: string) => string; icon: any; color: string }[] = [
+  { mode: 'listen', title: "Eshitib tanlang", desc: (w) => `${w.charAt(0).toUpperCase() + w.slice(1)} sonni eshiting va to'g'ri raqamni tanlang.`, icon: Headphones, color: 'from-indigo-500 to-blue-500' },
+  { mode: 'recognize', title: "Sonni tanib oling", desc: (w) => `Raqamni ko'ring va uning ${w} yozilishini tanlang.`, icon: MessageSquare, color: 'from-violet-500 to-fuchsia-500' },
+  { mode: 'random', title: 'Aralash mashq', desc: () => "Barcha turlardan tasodifiy savollar.", icon: Shuffle, color: 'from-amber-500 to-orange-500' },
 ];
 
 const DIFFICULTIES: { id: Difficulty; label: string; desc: string }[] = [
@@ -27,8 +27,9 @@ const COUNTS = [
 ];
 
 export function Train() {
-  const { progress, isUnlocked, updateTeacher, activeModules } = useApp();
+  const { progress, isUnlocked, updateTeacher, activeModules, lang } = useApp();
   const teacher = progress.teacher;
+  const langWord = lang === 'ru' ? 'ruscha' : 'inglizcha';
 
   const toggleModule = (id: ModuleId) => {
     if (!isUnlocked(id)) return;
@@ -58,7 +59,7 @@ export function Train() {
                 </div>
                 <div>
                   <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">{m.title}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{m.desc}</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{m.desc(langWord)}</p>
                 </div>
                 <span className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 group-hover:gap-2 transition-all dark:text-indigo-300">
                   <Play className="h-4 w-4" /> Boshlash
@@ -146,9 +147,13 @@ export function Train() {
           </div>
 
           <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <Badge tone="indigo">{lang === 'ru' ? '🇷🇺 Ruscha' : '🇬🇧 Inglizcha'}</Badge>
             <Badge tone="slate">Faol modullar: {activeModules.length}</Badge>
             <Badge tone="slate">Qiyinlik: {teacher.difficulty}</Badge>
             <Badge tone="slate">{teacher.questionCount > 0 ? `${teacher.questionCount} ta savol` : 'Cheksiz rejim'}</Badge>
+            {teacher.customRange && (
+              <Badge tone="amber">Diapazon {teacher.customRange[0]}–{teacher.customRange[1]}</Badge>
+            )}
           </div>
         </div>
       </Card>

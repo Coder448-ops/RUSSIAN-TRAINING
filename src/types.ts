@@ -4,13 +4,16 @@ export type GameMode = 'listen' | 'recognize' | 'random';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
+/** Learning language of the content (UI stays Uzbek). */
+export type LangId = 'ru' | 'en';
+
 export interface NumberEntry {
   value: number;
-  /** Cyrillic spelling of the number */
-  russian: string;
+  /** Spelling of the number in the learning language (Cyrillic for ru, Latin for en) */
+  words: string;
   /** Uzbek translation of the numeral */
   uzbek: string;
-  /** Latin approximation of the Russian pronunciation, friendly to Uzbek speakers */
+  /** Latin approximation of the pronunciation, friendly to Uzbek speakers */
   pronunciation: string;
   /** Beginner-friendly Uzbek explanation */
   explanation: string;
@@ -44,6 +47,13 @@ export interface QuizResult {
   ts: number;
 }
 
+/** A selectable playback voice. `ai` voices play pre-generated Piper audio. */
+export interface VoiceOption {
+  id: string;
+  label: string;
+  ai: boolean;
+}
+
 export interface TeacherConfig {
   /** When true, every module is unlocked regardless of mastery */
   unlockedAll: boolean;
@@ -52,9 +62,13 @@ export interface TeacherConfig {
   difficulty: Difficulty;
   /** Number of questions in a guided session (0 = endless) */
   questionCount: number;
-  /** Custom numeric range override (optional) */
+  /** Custom numeric range override (optional, inclusive) */
   customRange: [number, number] | null;
   trainingActive: boolean;
+  /** Playback voice id for the active language ('system' = browser voice) */
+  voice: string;
+  /** Speech speed multiplier, 0.5–1.5 */
+  rate: number;
 }
 
 export interface ProgressState {

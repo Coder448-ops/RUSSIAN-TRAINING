@@ -5,7 +5,6 @@ import { Learn } from './pages/Learn';
 import { Train } from './pages/Train';
 import { Teacher } from './pages/Teacher';
 import { GameScreen } from './components/Games';
-import { useApp } from './context/AppContext';
 import type { GameMode, ModuleId } from './types';
 
 const VALID_MODES: GameMode[] = ['listen', 'recognize', 'random'];
@@ -14,15 +13,16 @@ function GameRoute() {
   const { mode } = useParams<{ mode: string }>();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { activeModules } = useApp();
 
   if (!mode || !VALID_MODES.includes(mode as GameMode)) {
     return <Navigate to="/train" replace />;
   }
 
   const m = params.get('m') as ModuleId | null;
-  // An explicit module (from the Learn page) narrows the session to that module.
-  const modules = m ? [m] : activeModules;
+  // An explicit module (from the Learn page) narrows the session to that
+  // module. Otherwise NO modules prop is passed, so GameScreen applies the
+  // teacher's custom range / active module selection (the range bug fix).
+  const modules = m ? [m] : undefined;
 
   return <GameScreen mode={mode as GameMode} modules={modules} onExit={() => navigate('/train')} />;
 }

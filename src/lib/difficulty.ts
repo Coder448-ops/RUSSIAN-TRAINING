@@ -1,5 +1,6 @@
-import type { Difficulty, ModuleId, ProgressState } from '../types';
+import type { Difficulty, LangId, ModuleId, ProgressState } from '../types';
 import { MODULE_SELECTION, moduleForValue, russianNumber } from './numbers';
+import { CONTENT } from './content';
 
 export const MODULE_ORDER: ModuleId[] = ['m1', 'm2', 'm3', 'm4', 'm5'];
 
@@ -61,7 +62,8 @@ export function recomputeUnlocks(progress: ProgressState): ModuleId[] {
   return unlocked;
 }
 
-function randomInt(lo: number, hi: number): number {
+/** Inclusive random integer in [lo, hi] */
+export function randomInt(lo: number, hi: number): number {
   return lo + Math.floor(Math.random() * (hi - lo + 1));
 }
 
@@ -153,13 +155,20 @@ export function numericDistractors(
   return all.slice(0, count);
 }
 
-/** Distractor Russian spellings from other numbers. */
-export function russianDistractors(
+/**
+ * Distractor spellings from other numbers (same module family).
+ * Language-aware: ru → Russian Cyrillic, en → English Latin spelling.
+ * (Was `russianDistractors`.)
+ */
+export function wordDistractors(
+  lang: LangId,
   correct: number,
   modules: ModuleId[],
   count: number,
 ): string[] {
   const [lo, hi] = MODULE_SELECTION[moduleForValue(correct) ?? 'm3'];
+  const spell = (v: number): string => (lang === 'en' ? CONTENT.en.word(v) : russianNumber(v));
+  const correctWord = spell(correct);
   const pool: string[] = [];
   const seen = new Set<string>([String(correct)]);
   let guard = 0;
@@ -170,8 +179,8 @@ export function russianDistractors(
       continue;
     }
     seen.add(String(v));
-    const word = russianNumber(v);
-    if (word && word !== russianNumber(correct)) pool.push(word);
+    const word = spell(v);
+    if (word && word !== correctWord) pool.push(word);
     guard++;
   }
   return pool;

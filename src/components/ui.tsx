@@ -1,20 +1,30 @@
 import React from 'react';
 import { Volume2, Check, X, VolumeX } from 'lucide-react';
-import { speakRussian, ttsSupported } from '../lib/speech';
+import { speakText, ttsSupported } from '../lib/speech';
+import { playNumber } from '../lib/audio';
+import { CONTENT } from '../lib/content';
+import { useApp } from '../context/AppContext';
 
 /* ----------------------------------------------------------------- Speaker */
 
 interface SpeakerButtonProps {
   text: string;
+  /**
+   * Numeric value: when given, plays the pre-generated AI clip for the
+   * active language and selected voice (falls back to system TTS).
+   */
+  value?: number;
   size?: 'sm' | 'md' | 'lg';
   variant?: 'solid' | 'ghost' | 'soft';
   className?: string;
   label?: string;
 }
 
-export function SpeakerButton({ text, size = 'md', variant = 'soft', className = '', label }: SpeakerButtonProps) {
+export function SpeakerButton({ text, value, size = 'md', variant = 'soft', className = '', label }: SpeakerButtonProps) {
+  const { lang, progress } = useApp();
   const [playing, setPlaying] = React.useState(false);
-  const supported = ttsSupported();
+  // AI clips don't need speechSynthesis support.
+  const supported = value !== undefined || ttsSupported();
 
   const sizeMap = {
     sm: 'h-8 w-8',
@@ -32,11 +42,25 @@ export function SpeakerButton({ text, size = 'md', variant = 'soft', className =
 
   const onClick = () => {
     if (!supported) return;
-    const ok = speakRussian(text, {
+    const done = () => setPlaying(false);
+    if (value !== undefined) {
+      // Primary path: generated AI audio for the exact number.
+      playNumber(lang, value, {
+        voice: progress.teacher.voice,
+        rate: progress.teacher.rate,
+        onStart: () => setPlaying(true),
+        onEnd: done,
+        onError: done,
+      });
+      return;
+    }
+    // Text path: system voice in the ACTIVE language.
+    const ok = speakText(text, CONTENT[lang].speechLang, {
+      rate: progress.teacher.rate,
       onStart: () => setPlaying(true),
-      onEnd: () => setPlaying(false),
+      onEnd: done,
     });
-    if (!ok) setPlaying(false);
+    if (!ok) done();
   };
 
   return (

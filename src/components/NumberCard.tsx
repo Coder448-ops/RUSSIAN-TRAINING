@@ -19,11 +19,11 @@ export function NumberCard({ entry, index = 0 }: { entry: NumberEntry; index?: n
             {entry.value}
           </div>
           <div>
-            <div className="font-cyrillic text-xl font-bold text-slate-900 dark:text-white">{entry.russian}</div>
+            <div className="font-cyrillic text-xl font-bold text-slate-900 dark:text-white">{entry.words}</div>
             <div className="text-xs text-slate-500 dark:text-slate-400">{entry.pronunciation}</div>
           </div>
         </div>
-        <SpeakerButton text={entry.russian} size="md" />
+        <SpeakerButton text={entry.words} value={entry.value} size="md" />
       </div>
       <div className="flex items-center justify-between px-4 pb-2">
         <Badge tone="slate">O'zbekcha: {entry.uzbek}</Badge>

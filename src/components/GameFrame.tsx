@@ -42,7 +42,8 @@ export function GameFrame({
 
 export interface MistakeItem {
   value: number;
-  russian: string;
+  /** Spelling in the active learning language */
+  words: string;
   yourAnswer?: string;
 }
 
@@ -100,8 +101,8 @@ export function ResultSummary({
                 >
                   <span className="font-semibold text-slate-800 dark:text-slate-100">{m.value}</span>
                   <span className="flex items-center gap-2">
-                    <span className="font-cyrillic text-slate-700 dark:text-slate-200">{m.russian}</span>
-                    <SpeakerButton text={m.russian} size="sm" />
+                    <span className="font-cyrillic text-slate-700 dark:text-slate-200">{m.words}</span>
+                    <SpeakerButton text={m.words} value={m.value} size="sm" />
                   </span>
                   {m.yourAnswer && (
                     <span className="text-xs text-rose-500 line-through">{m.yourAnswer}</span>

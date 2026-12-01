@@ -83,6 +83,21 @@ export function russianNumber(n: number): string {
   return parts.join(' ');
 }
 
+/**
+ * Feminine form for 0-999 (used before «тысяча»): 21 → «двадцать одна».
+ * Values ≥ 1000 fall back to the regular spelling.
+ */
+export function russianNumberFem(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return '';
+  if (n >= 1000) return russianNumber(n);
+  const base = russianBelow1000(n);
+  const last = n % 10;
+  const h = n % 100;
+  if (last === 1 && h !== 11) return base.replace(/один$/, 'одна');
+  if (last === 2 && h !== 12) return base.replace(/два$/, 'две');
+  return base;
+}
+
 function scaleFactor(s: Scale): number {
   if (s.one === 'тысяча') return 1000;
   if (s.one === 'миллион') return 1_000_000;
@@ -219,13 +234,13 @@ function ordinalUz(n: number): string {
 }
 
 function buildEntry(value: number, opts?: { isKey?: boolean; note?: string }): NumberEntry {
-  const russian = russianNumber(value);
+  const words = russianNumber(value);
   const uzbek = uzbekNumber(value);
   const pron = pronunciation(value);
   const explanation =
-    `Bu son rus tilida «${russian}» deb yoziladi va «${pron}» deb talaffuz qilinadi. ` +
+    `Bu son rus tilida «${words}» deb yoziladi va «${pron}» deb talaffuz qilinadi. ` +
     `O'zbek tilida esa «${uzbek}» deb ataladi.`;
-  return { value, russian, uzbek, pronunciation: pron, explanation, isKey: opts?.isKey, note: opts?.note };
+  return { value, words, uzbek, pronunciation: pron, explanation, isKey: opts?.isKey, note: opts?.note };
 }
 
 /* ------------------------------------------------------------------ *
@@ -286,7 +301,7 @@ const MODULE_3: ModuleDef = {
 };
 
 // Module 4: hundreds + carefully chosen examples so the grid stays useful.
-const M4_EXAMPLES = [105, 110, 115, 121, 134, 147, 150, 168, 199, 215, 256, 347, 405, 500, 555, 678, 700, 777, 888, 999];
+export const M4_EXAMPLES = [105, 110, 115, 121, 134, 147, 150, 168, 199, 215, 256, 347, 405, 500, 555, 678, 700, 777, 888, 999];
 const MODULE_4: ModuleDef = {
   id: 'm4',
   title: 'Raqamlar 100–1000',
@@ -304,7 +319,7 @@ const MODULE_4: ModuleDef = {
 };
 
 // Module 5: thousands and larger.
-const M5_EXAMPLES = [
+export const M5_EXAMPLES = [
   1000, 2000, 3000, 5000, 10000, 15000, 20000, 25000, 40000, 50000,
   100000, 250000, 500000, 1000000, 1234, 5678, 34567, 123456, 987654, 1000000,
 ];
@@ -327,6 +342,20 @@ export const MODULE_MAP: Record<ModuleId, ModuleDef> = MODULES.reduce((acc, m) =
   acc[m.id] = m;
   return acc;
 }, {} as Record<ModuleId, ModuleDef>);
+
+/**
+ * Audio clip key for a Russian scale word after a count:
+ * 1 → `tys1/mil1/bil1` («тысяча/миллион/миллиард»),
+ * 2-4 (except 12-14) → `*2` («тысячи/миллиона/миллиарда»), else `*3` (plural).
+ */
+export function scaleClipKey(n: number, kind: 'tys' | 'mil' | 'bil'): string {
+  const abs = Math.abs(n);
+  const last = abs % 10;
+  const h = abs % 100;
+  if (last === 1 && h !== 11) return `${kind}1`;
+  if (last >= 2 && last <= 4 && (h < 12 || h > 14)) return `${kind}2`;
+  return `${kind}3`;
+}
 
 const ENTRY_CACHE = new Map<number, NumberEntry>();
 export function getEntry(value: number): NumberEntry {
