@@ -5,6 +5,7 @@ import { Learn } from './pages/Learn';
 import { Train } from './pages/Train';
 import { Teacher } from './pages/Teacher';
 import { GameScreen } from './components/Games';
+import { MODULE_ORDER } from './lib/difficulty';
 import type { GameMode, ModuleId } from './types';
 
 const VALID_MODES: GameMode[] = ['listen', 'recognize', 'random'];
@@ -18,13 +19,21 @@ function GameRoute() {
     return <Navigate to="/train" replace />;
   }
 
-  const m = params.get('m') as ModuleId | null;
-  // An explicit module (from the Learn page) narrows the session to that
-  // module. Otherwise NO modules prop is passed, so GameScreen applies the
-  // teacher's custom range / active module selection (the range bug fix).
-  const modules = m ? [m] : undefined;
+  const rawM = params.get('m');
+  const validM = rawM && MODULE_ORDER.includes(rawM as ModuleId) ? (rawM as ModuleId) : null;
+  // An explicit module (from the Learn page) narrows the session strictly to
+  // that module. Otherwise NO modules prop is passed, so GameScreen applies
+  // the teacher's custom range / active module selection.
+  const modules = validM ? [validM] : undefined;
 
-  return <GameScreen mode={mode as GameMode} modules={modules} onExit={() => navigate('/train')} />;
+  return (
+    <GameScreen
+      key={`${mode}-${validM ?? 'active'}`}
+      mode={mode as GameMode}
+      modules={modules}
+      onExit={() => navigate(validM ? `/learn?m=${validM}` : '/train')}
+    />
+  );
 }
 
 export default function App() {

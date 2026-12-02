@@ -137,14 +137,19 @@ export function numericDistractors(
   difficulty: Difficulty,
   count: number,
 ): number[] {
-  const [lo, hi] = MODULE_SELECTION[moduleForValue(correct) ?? 'm3'];
+  const activeMod =
+    modules.find((m) => inRange(correct, MODULE_SELECTION[m])) ??
+    moduleForValue(correct) ??
+    modules[0] ??
+    'm3';
+  const [lo, hi] = MODULE_SELECTION[activeMod];
   const spread = difficultySpread(difficulty);
   const pool: number[] = [];
   for (let d = 1; d <= spread; d++) {
     if (correct - d >= lo) pool.push(correct - d);
     if (correct + d <= hi) pool.push(correct + d);
   }
-  // Also add some random ones from the active modules for variety.
+  // Also add some random ones from the active module for variety.
   const extras = pickFromRange(lo, hi, count * 2, [correct, ...pool]);
   const all = Array.from(new Set([...pool, ...extras]));
   // shuffle
@@ -166,7 +171,12 @@ export function wordDistractors(
   modules: ModuleId[],
   count: number,
 ): string[] {
-  const [lo, hi] = MODULE_SELECTION[moduleForValue(correct) ?? 'm3'];
+  const activeMod =
+    modules.find((m) => inRange(correct, MODULE_SELECTION[m])) ??
+    moduleForValue(correct) ??
+    modules[0] ??
+    'm3';
+  const [lo, hi] = MODULE_SELECTION[activeMod];
   const spell = (v: number): string => (lang === 'en' ? CONTENT.en.word(v) : russianNumber(v));
   const correctWord = spell(correct);
   const pool: string[] = [];

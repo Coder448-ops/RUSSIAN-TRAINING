@@ -289,7 +289,7 @@ const MODULE_2: ModuleDef = {
 
 const MODULE_3: ModuleDef = {
   id: 'm3',
-  title: 'Raqamlar 20–100',
+  title: 'Raqamlar 20–99',
   subtitle: 'Uchinchi bosqich',
   rangeLabel: '20 dan 99 gacha',
   range: [20, 99],
@@ -300,40 +300,63 @@ const MODULE_3: ModuleDef = {
   numbers: range(20, 99, (n) => n % 10 === 0),
 };
 
-// Module 4: hundreds + carefully chosen examples so the grid stays useful.
-export const M4_EXAMPLES = [105, 110, 115, 121, 134, 147, 150, 168, 199, 215, 256, 347, 405, 500, 555, 678, 700, 777, 888, 999];
+// Module 4: 100–1000 inclusive — all 9 hundreds + curated examples across every hundred + 1000 (no duplicates).
+export const M4_HUNDREDS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+export const M4_EXAMPLES = [
+  101, 105, 110, 115, 121, 125, 134, 147, 150, 168, 199,
+  215, 256, 305, 347, 405, 450, 555, 640, 678, 725, 777, 850, 888, 909, 950, 999,
+];
+const M4_VALUES = Array.from(new Set([...M4_HUNDREDS, ...M4_EXAMPLES, 1000])).sort((a, b) => a - b);
+
 const MODULE_4: ModuleDef = {
   id: 'm4',
   title: 'Raqamlar 100–1000',
   subtitle: 'To\'rtinchi bosqich',
-  rangeLabel: '100 dan 999 gacha',
-  range: [100, 999],
+  rangeLabel: '100 dan 1000 gacha',
+  range: [100, 1000],
   lesson:
-    'Yuzlik sonlar: сто (100), двести (200), триста (300) ... девятьсот (900). ' +
-    'Keyin yuzlikdan so\'ng o\'nlik va birlikni qo\'shamiz: 256 = двести пятьдесят шесть, 999 = девятьсот девяносто девять. ' +
-    'Pastda yuzliklar va namunali sonlar keltirilgan. Mashqlarda boshqa sonlar ham uchraydi.',
-  numbers: [
-    ...range(100, 900, (n) => n % 100 === 0),
-    ...M4_EXAMPLES.filter((n) => n % 100 !== 0).map((n) => buildEntry(n)),
-  ].sort((a, b) => a.value - b.value),
+    'Yuzlik sonlar: сто (100), двести (200), триста (300) ... девятьсот (900) va ming — одна тысяча (1000). ' +
+    'Yuzlikdan so\'ng o\'nlik va birlikni qo\'shamiz: 256 = двести пятьдесят шесть, 999 = девятьсот девяносто девять, 1000 = одна тысяча. ' +
+    'Pastda barcha yuzliklar, 1000 va namunali sonlar keltirilgan. Mashqlarda 100 dan 1000 gacha barcha sonlar uchraydi.',
+  numbers: M4_VALUES.map((n) => {
+    if (n === 1000) {
+      return buildEntry(1000, {
+        isKey: true,
+        note: 'Minglik bosqich boshlanishi: 1000 rus tilida «одна тысяча» (yoki qisqacha «тысяча») deyiladi.',
+      });
+    }
+    if (n % 100 === 0) {
+      return buildEntry(n, {
+        isKey: true,
+        note: 'Yuzlik son. Yuzlikdan keyin o\'nlik va birlik qo\'shiladi.',
+      });
+    }
+    return buildEntry(n);
+  }),
 };
 
-// Module 5: thousands and larger.
+// Module 5: numbers strictly greater than 1000 up to 1 000 000 (unique values only).
 export const M5_EXAMPLES = [
-  1000, 2000, 3000, 5000, 10000, 15000, 20000, 25000, 40000, 50000,
-  100000, 250000, 500000, 1000000, 1234, 5678, 34567, 123456, 987654, 1000000,
+  1001, 1234, 2000, 3000, 5000, 5678, 10000, 15000, 20000, 21000,
+  25000, 34567, 40000, 50000, 100000, 123456, 250000, 500000, 987654, 1000000,
 ];
 const MODULE_5: ModuleDef = {
   id: 'm5',
   title: 'Katta sonlar',
   subtitle: 'Beshinchi bosqich',
   rangeLabel: '1000 dan kattaroq',
-  range: [1000, 999_999],
+  range: [1001, 1_000_000],
   lesson:
-    'Ming — тысяча. 1000 = одна тысяча, 2000 = две тысячи, 5000 = пять тысяч. ' +
+    'Ming — тысяча: 2000 = две тысячи, 5000 = пять тысяч, 21 000 = двадцать одна тысяча. ' +
     'Mingdan keyin qolgan qismi oddiy tarzda qo\'shiladi: 1234 = одна тысяча двести тридцать четыре. ' +
-    'Yana kattaroq sonlar uchun миллион (million) ishlatiladi. Namunalarni eshitib ko\'ring.',
-  numbers: M5_EXAMPLES.map((n) => buildEntry(n)).sort((a, b) => a.value - b.value),
+    '1 000 000 — один миллион. Namunalarni eshitib ko\'ring.',
+  numbers: Array.from(new Set(M5_EXAMPLES))
+    .sort((a, b) => a - b)
+    .map((n) =>
+      buildEntry(n, {
+        isKey: n === 2000 || n === 5000 || n === 10000 || n === 100000 || n === 1000000,
+      }),
+    ),
 };
 
 export const MODULES: ModuleDef[] = [MODULE_1, MODULE_2, MODULE_3, MODULE_4, MODULE_5];
@@ -378,6 +401,6 @@ export const MODULE_SELECTION: Record<ModuleId, [number, number]> = {
   m1: [0, 10],
   m2: [11, 20],
   m3: [21, 99],
-  m4: [100, 999],
-  m5: [1000, 999_999],
+  m4: [100, 1000],
+  m5: [1001, 1_000_000],
 };

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Play,
@@ -10,6 +10,7 @@ import {
   Flame,
   Percent,
   Lock,
+  Unlock,
   Check,
   AlertTriangle,
   GraduationCap,
@@ -27,6 +28,12 @@ const DIFFICULTIES: { id: Difficulty; label: string }[] = [
   { id: 'medium', label: 'O‘rta' },
   { id: 'hard', label: 'Qiyin' },
 ];
+
+const DIFFICULTY_LABEL: Record<Difficulty, string> = {
+  easy: 'Oson',
+  medium: 'O‘rta',
+  hard: 'Qiyin',
+};
 
 const COUNTS = [0, 5, 10, 20, 30];
 
@@ -60,40 +67,52 @@ export function Teacher() {
   const [customMax, setCustomMax] = useState(teacher.customRange?.[1] ?? 50);
   const [rangeError, setRangeError] = useState<string | null>(null);
 
+  // Sync local form state whenever the active language (or its saved customRange) switches.
+  useEffect(() => {
+    setCustomOn(!!teacher.customRange);
+    setCustomMin(teacher.customRange?.[0] ?? 1);
+    setCustomMax(teacher.customRange?.[1] ?? 50);
+    setRangeError(null);
+    setConfirmReset(false);
+  }, [lang, teacher.customRange]);
+
   const toggleModule = (id: ModuleId) => {
     if (!isUnlocked(id)) return;
-    const has = teacher.modules.includes(id);
-    let next = has ? teacher.modules.filter((m) => m !== id) : [...teacher.modules, id];
-    if (next.length === 0) next = [id];
-    updateTeacher({ modules: MODULE_ORDER.filter((m) => next.includes(m)) });
+    const currentlySelectedUnlocked = teacher.modules.filter((m) => isUnlocked(m));
+    const has = currentlySelectedUnlocked.includes(id);
+    if (has && currentlySelectedUnlocked.length <= 1) return;
+    const nextUnlocked = has
+      ? currentlySelectedUnlocked.filter((m) => m !== id)
+      : [...currentlySelectedUnlocked, id];
+    updateTeacher({ modules: MODULE_ORDER.filter((m) => nextUnlocked.includes(m)) });
   };
 
-  // Switch learning language; reset voice to that language's default AI voice.
+  // Switch learning language; each track keeps its own stored voice (resolveVoice handles defaults).
   const switchLang = (next: 'ru' | 'en') => {
     setLang(next);
-    const c = CONTENT[next];
-    if (!c.voices.some((v) => v.id === teacher.voice)) {
-      updateTeacher({ voice: c.defaultVoice });
-    }
   };
 
   const applyCustomRange = () => {
-    const lo = Math.max(0, Math.min(customMin, customMax));
-    const hi = Math.min(999_999, Math.max(customMin, customMax));
-    if (lo > 999_999 || customMin < 0 || customMax < 0) {
-      setRangeError('Diapazon 0 dan 999 999 gacha bo‘lishi kerak.');
+    if (!Number.isFinite(customMin) || !Number.isFinite(customMax) || customMin < 0 || customMax < 0) {
+      setRangeError('Diapazon 0 dan 1 000 000 gacha bo‘lishi kerak.');
       return;
     }
-    if (lo > hi) {
-      setRangeError('Minimal qiymat maksimal qiymatdan katta bo‘lmasligi kerak.');
+    if (customMin > 1_000_000 || customMax > 1_000_000) {
+      setRangeError('Maksimal qiymat 1 000 000 dan oshmasligi kerak.');
       return;
     }
+    const lo = Math.max(0, Math.min(Math.floor(customMin), Math.floor(customMax)));
+    const hi = Math.min(1_000_000, Math.max(Math.floor(customMin), Math.floor(customMax)));
     setRangeError(null);
+    setCustomMin(lo);
+    setCustomMax(hi);
     updateTeacher({ customRange: [lo, hi] });
   };
 
   const accuracyPct = Math.round(accuracy * 100);
   const incorrect = progress.totalAnswered - progress.correctCount;
+  const activeUnlockedCount =
+    (teacher.unlockedAll ? teacher.modules : teacher.modules.filter((m) => isUnlocked(m))).length || 1;
 
   return (
     <div className="space-y-6">
@@ -129,8 +148,8 @@ export function Teacher() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-slate-600 dark:text-slate-300">
               Mashq faol. O‘quvchi quyidagi sozlamalar bilan shug‘ullanmoqda:{' '}
-              <span className="font-semibold">{teacher.modules.length} modul</span> ·{' '}
-              <span className="font-semibold">{teacher.difficulty}</span> ·{' '}
+              <span className="font-semibold">{activeUnlockedCount} modul</span> ·{' '}
+              <span className="font-semibold">{DIFFICULTY_LABEL[teacher.difficulty]}</span> ·{' '}
               <span className="font-semibold">{teacher.questionCount > 0 ? `${teacher.questionCount} ta savol` : 'cheksiz'}</span>
               {teacher.customRange && (
                 <span className="font-semibold"> · diapazon {teacher.customRange[0]}–{teacher.customRange[1]}</span>
@@ -176,20 +195,25 @@ export function Teacher() {
             <div>
               <div className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Ovoz</div>
               <div className="flex flex-wrap gap-2">
-                {content.voices.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => updateTeacher({ voice: v.id })}
-                    className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                      (teacher.voice || content.defaultVoice) === v.id
-                        ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
-                        : 'border-slate-300 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {v.label}
-                  </button>
-                ))}
+                {content.voices.map((v) => {
+                  const currentVoice = content.voices.some((opt) => opt.id === teacher.voice)
+                    ? teacher.voice
+                    : content.defaultVoice;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => updateTeacher({ voice: v.id })}
+                      className={`rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                        currentVoice === v.id
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300'
+                          : 'border-slate-300 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {v.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -222,11 +246,25 @@ export function Teacher() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <div>
-            <div className="mb-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Modullar</div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Modullar</span>
+              <button
+                type="button"
+                onClick={() => updateTeacher({ unlockedAll: !teacher.unlockedAll })}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                  teacher.unlockedAll
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                    : 'border-slate-300 text-slate-600 hover:border-indigo-400 dark:border-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {teacher.unlockedAll ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                {teacher.unlockedAll ? 'Barcha modullar ochiq' : 'Barcha modullarni ochish'}
+              </button>
+            </div>
             <div className="flex flex-wrap gap-2">
               {MODULES.map((m) => {
                 const unlocked = isUnlocked(m.id);
-                const sel = teacher.modules.includes(m.id) && isUnlocked(m.id);
+                const sel = teacher.modules.includes(m.id) && unlocked;
                 return (
                   <button
                     key={m.id}
@@ -262,14 +300,14 @@ export function Teacher() {
             </div>
             {customOn && (
               <div className="mt-2 space-y-2">
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   <input
                     type="number"
                     value={customMin}
                     min={0}
-                    max={999999}
+                    max={1000000}
                     onChange={(e) => setCustomMin(Number(e.target.value))}
-                    className="input w-24 py-2"
+                    className="input w-28 py-2"
                     aria-label="Minimal son"
                   />
                   <span className="text-slate-400">dan</span>
@@ -277,9 +315,9 @@ export function Teacher() {
                     type="number"
                     value={customMax}
                     min={0}
-                    max={999999}
+                    max={1000000}
                     onChange={(e) => setCustomMax(Number(e.target.value))}
-                    className="input w-24 py-2"
+                    className="input w-28 py-2"
                     aria-label="Maksimal son"
                   />
                   <span className="text-slate-400">gacha</span>
@@ -288,7 +326,7 @@ export function Teacher() {
                   </button>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  0–999 999 oralig‘i. Savollar shu diapazon ichidan TANLANADI: {customMin}–{customMax} dan
+                  0–1 000 000 oralig‘i. Savollar shu diapazon ichidan TANLANADI: {customMin}–{customMax} dan
                   chiqmaydi.
                 </p>
                 {rangeError && (

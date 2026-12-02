@@ -2,15 +2,33 @@ import { motion } from 'framer-motion';
 import { Headphones, MessageSquare, Shuffle, Play, Lock, Check, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { MODULES } from '../lib/numbers';
+import { CONTENT } from '../lib/content';
 import { MODULE_ORDER } from '../lib/difficulty';
 import type { Difficulty, GameMode, ModuleId } from '../types';
 import { Card, Badge } from '../components/ui';
 
-const MODES: { mode: GameMode; title: string; desc: (langWord: string) => string; icon: any; color: string }[] = [
-  { mode: 'listen', title: "Eshitib tanlang", desc: (w) => `${w.charAt(0).toUpperCase() + w.slice(1)} sonni eshiting va to'g'ri raqamni tanlang.`, icon: Headphones, color: 'from-indigo-500 to-blue-500' },
-  { mode: 'recognize', title: "Sonni tanib oling", desc: (w) => `Raqamni ko'ring va uning ${w} yozilishini tanlang.`, icon: MessageSquare, color: 'from-violet-500 to-fuchsia-500' },
-  { mode: 'random', title: 'Aralash mashq', desc: () => "Barcha turlardan tasodifiy savollar.", icon: Shuffle, color: 'from-amber-500 to-orange-500' },
+const MODES: { mode: GameMode; title: string; desc: (langWord: string) => string; icon: typeof Headphones; color: string }[] = [
+  {
+    mode: 'listen',
+    title: 'Eshitib tanlang',
+    desc: (w) => `${w.charAt(0).toUpperCase() + w.slice(1)} sonni eshiting va to‘g‘ri raqamni tanlang.`,
+    icon: Headphones,
+    color: 'from-indigo-500 to-blue-500',
+  },
+  {
+    mode: 'recognize',
+    title: 'Sonni tanib oling',
+    desc: (w) => `Raqamni ko‘ring va uning ${w} yozilishini tanlang.`,
+    icon: MessageSquare,
+    color: 'from-violet-500 to-fuchsia-500',
+  },
+  {
+    mode: 'random',
+    title: 'Aralash mashq',
+    desc: () => 'Barcha turlardan tasodifiy savollar.',
+    icon: Shuffle,
+    color: 'from-amber-500 to-orange-500',
+  },
 ];
 
 const DIFFICULTIES: { id: Difficulty; label: string; desc: string }[] = [
@@ -18,6 +36,12 @@ const DIFFICULTIES: { id: Difficulty; label: string; desc: string }[] = [
   { id: 'medium', label: 'O‘rta', desc: 'Yaxshiroq aralashtirilgan' },
   { id: 'hard', label: 'Qiyin', desc: 'Katta farqdagi variantlar' },
 ];
+
+const DIFFICULTY_LABEL: Record<Difficulty, string> = {
+  easy: 'Oson',
+  medium: 'O‘rta',
+  hard: 'Qiyin',
+};
 
 const COUNTS = [
   { n: 0, label: 'Cheksiz' },
@@ -29,14 +53,22 @@ const COUNTS = [
 export function Train() {
   const { progress, isUnlocked, updateTeacher, activeModules, lang } = useApp();
   const teacher = progress.teacher;
+  const MODULES = CONTENT[lang].modules;
   const langWord = lang === 'ru' ? 'ruscha' : 'inglizcha';
+
+  const unlockedActiveCount =
+    (teacher.unlockedAll ? activeModules : activeModules.filter((m) => isUnlocked(m))).length || 1;
 
   const toggleModule = (id: ModuleId) => {
     if (!isUnlocked(id)) return;
-    const has = teacher.modules.includes(id);
-    let next = has ? teacher.modules.filter((m) => m !== id) : [...teacher.modules, id];
-    if (next.length === 0) next = [id];
-    updateTeacher({ modules: MODULE_ORDER.filter((m) => next.includes(m)) });
+    const currentlySelectedUnlocked = teacher.modules.filter((m) => isUnlocked(m));
+    const has = currentlySelectedUnlocked.includes(id);
+    // Never allow deselecting the last unlocked module.
+    if (has && currentlySelectedUnlocked.length <= 1) return;
+    const nextUnlocked = has
+      ? currentlySelectedUnlocked.filter((m) => m !== id)
+      : [...currentlySelectedUnlocked, id];
+    updateTeacher({ modules: MODULE_ORDER.filter((m) => nextUnlocked.includes(m)) });
   };
 
   return (
@@ -61,7 +93,7 @@ export function Train() {
                   <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">{m.title}</h3>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{m.desc(langWord)}</p>
                 </div>
-                <span className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 group-hover:gap-2 transition-all dark:text-indigo-300">
+                <span className="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 transition-all group-hover:gap-2 dark:text-indigo-300">
                   <Play className="h-4 w-4" /> Boshlash
                 </span>
               </Card>
@@ -83,7 +115,7 @@ export function Train() {
             <div className="flex flex-wrap gap-2">
               {MODULES.map((m) => {
                 const unlocked = isUnlocked(m.id);
-                const selected = teacher.modules.includes(m.id) && isUnlocked(m.id);
+                const selected = teacher.modules.includes(m.id) && unlocked;
                 return (
                   <button
                     key={m.id}
@@ -146,10 +178,10 @@ export function Train() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
             <Badge tone="indigo">{lang === 'ru' ? '🇷🇺 Ruscha' : '🇬🇧 Inglizcha'}</Badge>
-            <Badge tone="slate">Faol modullar: {activeModules.length}</Badge>
-            <Badge tone="slate">Qiyinlik: {teacher.difficulty}</Badge>
+            <Badge tone="slate">Faol modullar: {unlockedActiveCount}</Badge>
+            <Badge tone="slate">Qiyinlik: {DIFFICULTY_LABEL[teacher.difficulty]}</Badge>
             <Badge tone="slate">{teacher.questionCount > 0 ? `${teacher.questionCount} ta savol` : 'Cheksiz rejim'}</Badge>
             {teacher.customRange && (
               <Badge tone="amber">Diapazon {teacher.customRange[0]}–{teacher.customRange[1]}</Badge>

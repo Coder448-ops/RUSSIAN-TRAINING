@@ -1,5 +1,5 @@
 import type { ModuleDef, ModuleId, NumberEntry } from '../types';
-import { M4_EXAMPLES, M5_EXAMPLES, uzbekNumber } from './numbers';
+import { M4_EXAMPLES, M4_HUNDREDS, M5_EXAMPLES, uzbekNumber } from './numbers';
 
 /* ------------------------------------------------------------------ *
  *  English spelling
@@ -13,7 +13,8 @@ const EN_TEENS = [
 const EN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 
 /** English words for 0-999 (hyphenated compounds: twenty-five) */
-export function englishBelow1000(n: number): string {
+export function englishBelow1000(raw: number): string {
+  const n = Math.floor(raw);
   if (n < 10) return EN_ONES[n];
   if (n < 20) return EN_TEENS[n - 10];
   if (n < 100) {
@@ -34,8 +35,9 @@ const EN_SCALES: { factor: number; word: string }[] = [
 ];
 
 /** Full English spelling for any non-negative integer */
-export function englishNumber(n: number): string {
-  if (!Number.isFinite(n) || n < 0) return '';
+export function englishNumber(raw: number): string {
+  if (!Number.isFinite(raw) || raw < 0) return '';
+  const n = Math.floor(raw);
   if (n < 1000) return englishBelow1000(n);
   const parts: string[] = [];
   let rest = n;
@@ -53,14 +55,15 @@ export function englishNumber(n: number): string {
  *  Pronunciation approximation (Latin, Uzbek-friendly)
  * ------------------------------------------------------------------ */
 
-const PR_ONES = ['ziro', 'van', 'tu', 'sri', 'for', 'fayv', 'siks', 'sevn', 'eyt', 'nayn'];
+const PR_ONES = ['zirou', 'uan', 'tu', 'sri', 'for', 'fayv', 'siks', 'sevn', 'eyt', 'nayn'];
 const PR_TEENS = [
-  'ten', 'ilivn', 'tvelv', 'sertin', 'fortin',
+  'ten', 'ilevn', 'tuelv', 'so‘rtin', 'fortin',
   'fiftin', 'sikstin', 'sevntin', 'eytin', 'nayntin',
 ];
-const PR_TENS = ['', '', 'tventi', 'serti', 'forti', 'fifti', 'siksti', 'sevnti', 'eyti', 'naynti'];
+const PR_TENS = ['', '', 'tuenti', 'so‘rti', 'forti', 'fifti', 'siksti', 'sevnti', 'eyti', 'naynti'];
 
-function prBelow1000(n: number): string {
+function prBelow1000(raw: number): string {
+  const n = Math.floor(raw);
   if (n < 10) return PR_ONES[n];
   if (n < 20) return PR_TEENS[n - 10];
   if (n < 100) {
@@ -70,18 +73,19 @@ function prBelow1000(n: number): string {
   }
   const h = Math.floor(n / 100);
   const rem = n % 100;
-  const head = `${PR_ONES[h]} handred`;
+  const head = `${PR_ONES[h]} handrid`;
   return rem === 0 ? head : `${head} ${prBelow1000(rem)}`;
 }
 
 /** Uzbek-friendly Latin approximation of the English pronunciation */
-export function englishPronunciation(n: number): string {
-  if (!Number.isFinite(n) || n < 0) return '';
+export function englishPronunciation(raw: number): string {
+  if (!Number.isFinite(raw) || raw < 0) return '';
+  const n = Math.floor(raw);
   if (n < 1000) return prBelow1000(n);
   const scales: { factor: number; word: string }[] = [
     { factor: 1_000_000_000, word: 'bilyon' },
-    { factor: 1_000_000, word: 'milion' },
-    { factor: 1000, word: 'tauzend' },
+    { factor: 1_000_000, word: 'milyon' },
+    { factor: 1000, word: 'sauzand' },
   ];
   const parts: string[] = [];
   let rest = n;
@@ -107,7 +111,7 @@ function buildEntry(value: number, opts?: { isKey?: boolean; note?: string }): N
   const pron = englishPronunciation(value);
   const explanation =
     `Bu son ingliz tilida «${words}» deb yoziladi va «${pron}» deb talaffuz qilinadi. ` +
-    `O'zbek tilida esa «${uzbek}» deb ataladi.`;
+    `O‘zbek tilida esa «${uzbek}» deb ataladi.`;
   return { value, words, uzbek, pronunciation: pron, explanation, isKey: opts?.isKey, note: opts?.note };
 }
 
@@ -128,11 +132,18 @@ function range(from: number, to: number, keyPredicate?: (n: number) => boolean):
   for (let n = from; n <= to; n++) {
     const isKey = keyPredicate ? keyPredicate(n) : false;
     let note: string | undefined;
-    if (isKey && n >= 20 && n <= 90 && n % 10 === 0) {
-      note = "O‘nlik son. Undan keyin tire qo‘shib yangi son hosil qilinadi (masalan, 25 = twenty-five).";
-    }
-    if (isKey && n >= 100 && n <= 900 && n % 100 === 0) {
-      note = 'Yuzlik son. Ingliz tilida “and” qo‘shilmaydi: 125 = one hundred twenty-five.';
+    if (n === 11 || n === 12) {
+      note = 'Maxsus shakl (-teen qo‘shimchasisiz): alohida yod olinadi.';
+    } else if (n === 13) {
+      note = 'E’tibor bering: three (3) → thirteen (13), ya’ni o‘zak «thir-» ga o‘zgaradi.';
+    } else if (n === 15) {
+      note = 'E’tibor bering: five (5) → fifteen (15), ya’ni «ve» harflari «f» ga o‘zgaradi.';
+    } else if (n === 40) {
+      note = 'Diqqat imlo: four (4) va fourteen (14) da «u» bor, lekin forty (40) da «u» yozilmaydi!';
+    } else if (isKey && n >= 20 && n <= 90 && n % 10 === 0) {
+      note = 'O‘nlik son. Undan keyin tire (-) qo‘shib birlik ulanadi (masalan, 25 = twenty-five).';
+    } else if (isKey && n >= 100 && n <= 900 && n % 100 === 0) {
+      note = 'Yuzlik son. Ingliz tilida yuzlikdan keyin “and” qo‘shilmaydi: 125 = one hundred twenty-five.';
     }
     out.push(buildEntry(n, { isKey, note }));
   }
@@ -146,7 +157,7 @@ const MODULE_1: ModuleDef = {
   rangeLabel: '0 dan 10 gacha',
   range: [0, 10],
   lesson:
-    "Eng asosiy raqamlardan boshlaymiz: zero, one, two, three… Har bir sonning inglizcha yozilishi, talaffuzi va o‘zbekcha tarjimasi bilan tanishing. " +
+    'Eng asosiy raqamlardan boshlaymiz: zero (0), one (1), two (2), three (3)… Har bir sonning inglizcha yozilishi, talaffuzi va o‘zbekcha tarjimasi bilan tanishing. ' +
     'Eshitish tugmasini bosib, har bir sonni to‘g‘ri talaffuz qilishni o‘rganing.',
   numbers: range(0, 10, () => true),
 };
@@ -158,38 +169,52 @@ const MODULE_2: ModuleDef = {
   rangeLabel: '11 dan 20 gacha',
   range: [11, 20],
   lesson:
-    '11 dan 20 gacha bo‘lgan sonlar -teen qo‘shimchasi bilan nomlanadi: thirteen, fourteen, fifteen… ' +
-    'Bu sonlar keyingi bosqichdagi o‘nliklarga asos bo‘ladi.',
-  numbers: range(11, 20),
+    '11 (eleven) va 12 (twelve) maxsus so‘zlar bo‘lib, ularni alohida yod olish kerak. ' +
+    '13 dan 19 gacha bo‘lgan sonlar esa -teen qo‘shimchasi bilan yasaladi: thirteen (13), fourteen (14), fifteen (15) … nineteen (19). ' +
+    '20 soni esa twenty deb ataladi va keyingi bosqichdagi o‘nliklarga asos bo‘ladi.',
+  numbers: range(11, 20, (n) => n === 11 || n === 12 || n === 20),
 };
 
 const MODULE_3: ModuleDef = {
   id: 'm3',
-  title: 'Raqamlar 20–100',
+  title: 'Raqamlar 20–99',
   subtitle: 'Uchinchi bosqich',
   rangeLabel: '20 dan 99 gacha',
   range: [20, 99],
   lesson:
-    '20, 30, 40 … 90 — bu o‘nlik sonlar (twenty, thirty, forty …). ' +
-    "Ularga birlik qo‘shib istalgan sonni hosil qilamiz — diqqat: ikki qism orasida TIRE bor: 25 = twenty-five, 47 = forty-seven, 99 = ninety-nine. " +
-    'Yuzliklarda esa “and” ishlatilmaydi.',
+    '20, 30, 40 … 90 — bu o‘nlik sonlar (twenty, thirty, forty, fifty …). ' +
+    'Ularga birlik qo‘shib istalgan sonni hosil qilamiz — diqqat: ikki qism orasida TIRE (-) yoziladi: 25 = twenty-five, 47 = forty-seven, 99 = ninety-nine. ' +
+    'Imloga e’tibor bering: forty (40) so‘zida «u» harfi yo‘q.',
   numbers: range(20, 99, (n) => n % 10 === 0),
 };
+
+const EN_M4_VALUES = Array.from(new Set([...M4_HUNDREDS, ...M4_EXAMPLES, 1000])).sort((a, b) => a - b);
 
 const MODULE_4: ModuleDef = {
   id: 'm4',
   title: 'Raqamlar 100–1000',
   subtitle: 'To‘rtinchi bosqich',
-  rangeLabel: '100 dan 999 gacha',
-  range: [100, 999],
+  rangeLabel: '100 dan 1000 gacha',
+  range: [100, 1000],
   lesson:
-    'Yuzlik sonlar: one hundred (100), two hundred (200), three hundred (300) … nine hundred (900). ' +
-    'Yuzlikdan keyin qolgan qism qo‘shiladi: 256 = two hundred fifty-six, 999 = nine hundred ninety-nine. ' +
-    'Ingliz tilida “and” qo‘shilmaydi: 125 = one hundred twenty-five.',
-  numbers: [
-    ...range(100, 900, (n) => n % 100 === 0),
-    ...M4_EXAMPLES.filter((n) => n % 100 !== 0).map((n) => buildEntry(n)),
-  ].sort((a, b) => a.value - b.value),
+    'Yuzlik sonlar: one hundred (100), two hundred (200), three hundred (300) … nine hundred (900) va ming — one thousand (1000). ' +
+    'Yuzlikdan keyin qolgan qism qo‘shiladi: 256 = two hundred fifty-six, 999 = nine hundred ninety-nine, 1000 = one thousand. ' +
+    'Ingliz tilida “hundred” so‘ziga -s qo‘shilmaydi va “and” ishlatilmaydi: 125 = one hundred twenty-five.',
+  numbers: EN_M4_VALUES.map((n) => {
+    if (n === 1000) {
+      return buildEntry(1000, {
+        isKey: true,
+        note: 'Minglik bosqich boshlanishi: 1000 ingliz tilida «one thousand» deyiladi (“thousands” emas).',
+      });
+    }
+    if (n % 100 === 0) {
+      return buildEntry(n, {
+        isKey: true,
+        note: 'Yuzlik son. Ingliz tilida “hundred” ko‘plik (-s) olmaydi va “and” qo‘shilmaydi: 125 = one hundred twenty-five.',
+      });
+    }
+    return buildEntry(n);
+  }),
 };
 
 const MODULE_5: ModuleDef = {
@@ -197,12 +222,18 @@ const MODULE_5: ModuleDef = {
   title: 'Katta sonlar',
   subtitle: 'Beshinchi bosqich',
   rangeLabel: '1000 dan kattaroq',
-  range: [1000, 999_999],
+  range: [1001, 1_000_000],
   lesson:
-    'Ming — thousand. 1000 = one thousand, 2000 = two thousand, 5000 = five thousand. ' +
+    'Ming — thousand: 2000 = two thousand, 5000 = five thousand, 21 000 = twenty-one thousand (“thousands” emas, -s qo‘shilmaydi). ' +
     'Mingdan keyin qolgan qism oddiy tarzda qo‘shiladi: 1234 = one thousand two hundred thirty-four. ' +
-    'Yana kattaroq sonlar uchun million (million) ishlatiladi. Namunalarni eshitib ko‘ring.',
-  numbers: M5_EXAMPLES.map((n) => buildEntry(n)).sort((a, b) => a.value - b.value),
+    '1 000 000 — one million. Namunalarni eshitib ko‘ring.',
+  numbers: Array.from(new Set(M5_EXAMPLES))
+    .sort((a, b) => a - b)
+    .map((n) =>
+      buildEntry(n, {
+        isKey: n === 2000 || n === 5000 || n === 10000 || n === 100000 || n === 1000000,
+      }),
+    ),
 };
 
 export const EN_MODULES: ModuleDef[] = [MODULE_1, MODULE_2, MODULE_3, MODULE_4, MODULE_5];

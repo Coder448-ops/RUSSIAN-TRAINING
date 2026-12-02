@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { Difficulty, GameMode, ModuleId } from '../types';
 import { useApp } from '../context/AppContext';
+import { CONTENT } from '../lib/content';
 import { makeQuestion, normalize, inRange, type QuizQuestion } from '../lib/quiz';
 import { playNumber, stopNumberAudio } from '../lib/audio';
 import { GameFrame, ResultSummary, type MistakeItem } from './GameFrame';
@@ -27,18 +28,25 @@ export interface GameScreenProps {
   onExit: () => void;
 }
 
-export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExit }: GameScreenProps) {
+export function GameScreen({ mode, modules, difficulty, questionCount: questionCountProp, onExit }: GameScreenProps) {
   const { progress, recordAnswer, activeModules, isUnlocked, lang } = useApp();
-  const requested = modules && modules.length ? modules : activeModules;
-  // Respect module unlocking unless the teacher has unlocked everything.
-  const unlockedOnly = progress.teacher.unlockedAll ? requested : requested.filter((m) => isUnlocked(m));
-  const effectiveModules: ModuleId[] = unlockedOnly.length ? unlockedOnly : ['m1'];
+  const explicitModuleSession = Boolean(modules && modules.length);
+  // When an explicit module is requested (e.g. ?m=m4 from O'rganish), honor THAT
+  // exact module instead of falling back to m1. Otherwise respect unlocking.
+  const unlockedActive = progress.teacher.unlockedAll
+    ? activeModules
+    : activeModules.filter((m) => isUnlocked(m));
+  const effectiveModules: ModuleId[] = explicitModuleSession
+    ? modules!
+    : unlockedActive.length
+      ? unlockedActive
+      : ['m1'];
   const effectiveDifficulty: Difficulty = difficulty ?? progress.teacher.difficulty;
+  const questionCount = questionCountProp ?? progress.teacher.questionCount;
 
   // STRICT: when no explicit module was requested (?m=), the teacher's
   // custom range governs the whole session — every question must lie in it.
-  const customRange =
-    modules && modules.length ? null : progress.teacher.customRange ?? null;
+  const customRange = explicitModuleSession ? null : progress.teacher.customRange ?? null;
 
   const [question, setQuestion] = useState<QuizQuestion | null>(null);
   const [asked, setAsked] = useState(0);
@@ -224,11 +232,16 @@ export function GameScreen({ mode, modules, difficulty, questionCount = 0, onExi
   // (or the safety timeout passed) — the answer is never shown early.
   const choicesVisible = question.mode !== 'listen' || audioStarted;
   const langWord = lang === 'ru' ? 'ruscha' : 'inglizcha';
+  const subtitleText = customRange
+    ? `Diapazon: ${customRange[0]}–${customRange[1]}`
+    : effectiveModules
+        .map((m) => CONTENT[lang].modules.find((mod) => mod.id === m)?.title ?? m.toUpperCase())
+        .join(' · ');
 
   return (
     <GameFrame
       title={MODE_LABELS[mode]}
-      subtitle={effectiveModules.map((m) => m.toUpperCase()).join(' · ')}
+      subtitle={subtitleText}
       onExit={onExit}
       progress={progressValue}
       progressLabel={progressLabel}

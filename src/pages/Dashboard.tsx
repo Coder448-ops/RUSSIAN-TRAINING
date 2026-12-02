@@ -18,6 +18,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { CONTENT } from '../lib/content';
 import { MODULE_ORDER } from '../lib/difficulty';
+import { InstallAppButton } from '../components/InstallAppButton';
 import { Card, StatCard, ProgressBar, Badge } from '../components/ui';
 
 function greeting(): string {
@@ -83,6 +84,7 @@ export function Dashboard() {
             <Link to="/learn" className="inline-flex items-center gap-2 rounded-xl border border-white/40 px-5 py-3 font-semibold text-white transition hover:bg-white/10">
               <BookOpen className="h-4 w-4" /> O‘rganish markazi
             </Link>
+            <InstallAppButton variant="hero" />
           </div>
         </div>
       </motion.section>
@@ -194,11 +196,9 @@ export function Dashboard() {
                         </Badge>
                       )}
                     </div>
-                    {unlocked && (
-                      <Link to="/learn" className="ghost-btn px-3 py-1.5 text-sm">
-                        O‘rganish <ArrowRight className="h-4 w-4" />
-                      </Link>
-                    )}
+                    <Link to={`/learn?m=${m.id}`} className="ghost-btn px-3 py-1.5 text-sm">
+                      O‘rganish <ArrowRight className="h-4 w-4" />
+                    </Link>
                   </Card>
                 </motion.div>
               );
@@ -209,7 +209,7 @@ export function Dashboard() {
         {/* Side: weakest + recent */}
         <section className="space-y-6">
           <div>
-            <h2 className="mb-3 text-xl font-bold text-slate-900 dark:text-white">Zaif guruhalar</h2>
+            <h2 className="mb-3 text-xl font-bold text-slate-900 dark:text-white">Zaif guruhlar</h2>
             <Card className="p-4">
               {weakestGroups.length === 0 ? (
                 <p className="text-sm text-slate-500 dark:text-slate-400">
