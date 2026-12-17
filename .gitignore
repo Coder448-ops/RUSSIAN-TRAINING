@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+.vite
+*.log
+# Local TTS assets (Piper models + python venv) — regenerated via scripts/
+.tts-models/
+.tts-venv/
