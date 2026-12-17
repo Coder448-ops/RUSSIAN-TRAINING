@@ -145,9 +145,9 @@ if (!existsSync(manifestPath)) {
 } else {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   if (manifest.display !== 'standalone') fail(`manifest.display = ${manifest.display}`);
-  if (manifest.start_url !== '/') fail(`manifest.start_url = ${manifest.start_url}`);
+  if (manifest.start_url !== '/' && manifest.start_url !== './') fail(`manifest.start_url = ${manifest.start_url}`);
   const checkPng = (relUrl: string, wantW: number, wantH: number) => {
-    const p = join(root, 'public', relUrl.replace(/^\//, ''));
+    const p = join(root, 'public', relUrl.replace(/^\.?\//, ''));
     if (!existsSync(p)) {
       fail(`missing PWA image ${relUrl}`);
       return;
@@ -187,9 +187,11 @@ if (!existsSync(swPath)) {
 }
 
 const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
-if (!indexHtml.includes('/manifest.webmanifest')) fail('index.html missing manifest link');
+if (!indexHtml.includes('manifest.webmanifest')) fail('index.html missing manifest link');
 if (!indexHtml.includes('serviceWorker.register')) fail('index.html missing SW registration');
 if (!indexHtml.includes('beforeinstallprompt')) fail('index.html missing early beforeinstallprompt capture');
+if (!existsSync(join(root, 'public', '404.html'))) fail('missing public/404.html for GitHub Pages SPA routing');
+if (!existsSync(join(root, 'public', '.nojekyll'))) fail('missing public/.nojekyll for GitHub Pages');
 console.log('ok sw.js and index.html PWA hooks verified');
 
 console.log(failures === 0 ? '\nAUDIT PASSED' : `\nAUDIT FAILURES: ${failures}`);

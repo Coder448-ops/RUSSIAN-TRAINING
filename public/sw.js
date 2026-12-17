@@ -1,22 +1,31 @@
-/* Raqamlar PWA Service Worker — offline shell + asset & audio runtime cache */
-const SHELL_CACHE = 'rnt-shell-v2';
-const RUNTIME_CACHE = 'rnt-runtime-v2';
+/* Raqamlar PWA Service Worker — works at '/' and '/RUSSIAN-TRAINING/' (GitHub Pages) */
+const SHELL_CACHE = 'rnt-shell-v3';
+const RUNTIME_CACHE = 'rnt-runtime-v3';
 
-const CORE_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/favicon.svg',
-  '/apple-touch-icon.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-192.png',
-  '/icons/icon-maskable-512.png',
+function getBasePath() {
+  try {
+    const p = new URL(self.registration.scope).pathname;
+    return p.endsWith('/') ? p : p + '/';
+  } catch {
+    return '/';
+  }
+}
+
+const CORE_REL_PATHS = [
+  '',
+  'index.html',
+  'manifest.webmanifest',
+  'favicon.svg',
+  'apple-touch-icon.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-192.png',
+  'icons/icon-maskable-512.png',
 ];
 
 function extractBundleUrls(html) {
   const urls = new Set();
-  const re = /(?:src|href)=["'](\/assets\/[^"']+)["']/g;
+  const re = /(?:src|href)=["']([^"']*\/assets\/[^"']+)["']/g;
   let match;
   while ((match = re.exec(html)) !== null) {
     urls.add(match[1]);
@@ -27,14 +36,16 @@ function extractBundleUrls(html) {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
+      const base = getBasePath();
       const cache = await caches.open(SHELL_CACHE);
-      await cache.addAll(CORE_ASSETS);
+      await cache.addAll(CORE_REL_PATHS.map((p) => base + p));
       try {
-        const res = await fetch('/index.html', { cache: 'no-cache' });
+        const indexUrl = base + 'index.html';
+        const res = await fetch(indexUrl, { cache: 'no-cache' });
         if (res.ok) {
           const html = await res.clone().text();
-          await cache.put('/index.html', res.clone());
-          await cache.put('/', res);
+          await cache.put(indexUrl, res.clone());
+          await cache.put(base, res);
           const bundles = extractBundleUrls(html);
           if (bundles.length) {
             await Promise.allSettled(bundles.map((u) => cache.add(u)));
@@ -105,7 +116,10 @@ self.addEventListener('fetch', (event) => {
 
   if (!sameOrigin && !isGoogleFont) return;
 
-  // 1. SPA navigation: network-first, fallback to cached /index.html offline.
+  const base = getBasePath();
+  const indexUrl = base + 'index.html';
+
+  // 1. SPA navigation: network-first, fallback to cached index.html (offline & GitHub Pages deep links).
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
@@ -113,12 +127,16 @@ self.addEventListener('fetch', (event) => {
           const fresh = await fetch(request);
           if (fresh && fresh.status === 200) {
             const cache = await caches.open(SHELL_CACHE);
-            cache.put('/index.html', fresh.clone());
+            cache.put(indexUrl, fresh.clone());
+            return fresh;
           }
-          return fresh;
+          // GitHub Pages returns 404 for client-side routes like /RUSSIAN-TRAINING/learn;
+          // serve the cached SPA shell with 200 OK!
+          const cache = await caches.open(SHELL_CACHE);
+          return (await cache.match(indexUrl)) || (await cache.match(base)) || fresh;
         } catch {
           const cache = await caches.open(SHELL_CACHE);
-          return (await cache.match('/index.html')) || (await cache.match('/')) || Response.error();
+          return (await cache.match(indexUrl)) || (await cache.match(base)) || Response.error();
         }
       })(),
     );
@@ -126,7 +144,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 2. Audio MP3s: handle Range requests safely for Safari/mobile <audio>, cache full 200 responses.
-  if (sameOrigin && url.pathname.startsWith('/audio/')) {
+  if (sameOrigin && url.pathname.startsWith(base + 'audio/')) {
     const rangeHeader = request.headers.get('range');
     if (rangeHeader) {
       event.respondWith(
@@ -138,7 +156,6 @@ self.addEventListener('fetch', (event) => {
           }
           try {
             const net = await fetch(request);
-            // Warm full file in background for offline playback without blocking.
             fetch(url.pathname)
               .then((full) => {
                 if (full.ok && full.status === 200) cache.put(url.pathname, full);

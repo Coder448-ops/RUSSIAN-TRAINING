@@ -36,8 +36,14 @@ export interface PlayNumberOptions {
 const clampRate = (r: number | undefined): number =>
   r && r >= 0.5 && r <= 1.5 ? r : 1;
 
+const BASE_URL: string =
+  (typeof import.meta !== 'undefined' &&
+    (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL) ||
+  '/';
+
 export function numberAudioUrl(lang: string, voice: string, part: string): string {
-  return `/audio/${lang}/${voice}/${part}.mp3`;
+  const prefix = BASE_URL.endsWith('/') ? BASE_URL : `${BASE_URL}/`;
+  return `${prefix}audio/${lang}/${voice}/${part}.mp3`;
 }
 
 /* ------------------------------------------------------------------ *

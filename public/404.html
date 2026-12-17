@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="utf-8" />
+    <title>Raqamlar · Yo‘naltirilmoqda…</title>
+    <script>
+      // GitHub Pages SPA deep-link forwarder -> index.html restores exact route via history.replaceState
+      (function () {
+        var loc = window.location;
+        var parts = loc.pathname.split('/').filter(Boolean);
+        var isProjectPages = loc.hostname.endsWith('.github.io') && parts.length >= 1;
+        var base = isProjectPages ? '/' + parts[0] : '';
+        var rest = '/' + (isProjectPages ? parts.slice(1) : parts).join('/');
+        var q = loc.search ? loc.search.slice(1) : '';
+        var url =
+          loc.origin +
+          base +
+          '/?__spa=' +
+          encodeURIComponent(rest) +
+          (q ? '&__q=' + encodeURIComponent(q) : '') +
+          loc.hash;
+        loc.replace(url);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

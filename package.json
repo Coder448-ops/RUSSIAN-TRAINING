@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:gh": "VITE_BASE_PATH=/RUSSIAN-TRAINING/ npm run build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit"
   },

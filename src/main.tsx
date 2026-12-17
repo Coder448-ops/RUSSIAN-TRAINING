@@ -5,9 +5,11 @@ import App from './App';
 import { AppProvider } from './context/AppContext';
 import './index.css';
 
+const routerBase = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={routerBase}>
       <AppProvider>
         <App />
       </AppProvider>

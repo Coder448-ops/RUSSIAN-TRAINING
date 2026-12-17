@@ -91,7 +91,7 @@ export function InstallAppButton({ variant = 'compact', className = '' }: Instal
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <img
-                    src="/icons/icon-192.png"
+                    src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
                     alt="Raqamlar"
                     className="h-12 w-12 rounded-xl shadow"
                   />

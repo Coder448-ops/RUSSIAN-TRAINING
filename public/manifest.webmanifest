@@ -1,12 +1,12 @@
 {
-  "id": "/",
+  "id": "./",
   "name": "Raqamlar — Rus va Ingliz O'qituvchi",
   "short_name": "Raqamlar",
   "description": "Rus va ingliz tilidagi raqamlarni AI ovoz, talaffuz va interaktiv mashqlar yordamida o'rganing.",
   "lang": "uz",
   "dir": "ltr",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
@@ -16,25 +16,25 @@
   "prefer_related_applications": false,
   "icons": [
     {
-      "src": "/icons/icon-192.png",
+      "src": "icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable-192.png",
+      "src": "icons/icon-maskable-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/icon-maskable-512.png",
+      "src": "icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -42,14 +42,14 @@
   ],
   "screenshots": [
     {
-      "src": "/icons/screen-wide.png",
+      "src": "icons/screen-wide.png",
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
       "label": "Raqamlar — Bosh sahifa va mashqlar"
     },
     {
-      "src": "/icons/screen-narrow.png",
+      "src": "icons/screen-narrow.png",
       "sizes": "720x1280",
       "type": "image/png",
       "form_factor": "narrow",
@@ -60,20 +60,20 @@
     {
       "name": "Mashqni boshlash",
       "short_name": "Mashq",
-      "url": "/train/random",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "url": "./train/random",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "O'rganish markazi",
       "short_name": "O'rganish",
-      "url": "/learn",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "url": "./learn",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "O'qituvchi paneli",
       "short_name": "O'qituvchi",
-      "url": "/teacher",
-      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "url": "./teacher",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }
