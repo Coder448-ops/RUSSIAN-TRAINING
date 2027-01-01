@@ -151,8 +151,8 @@ export function Teacher() {
           )}
         </div>
         <p className="mb-3 text-xs muted">
-          Diapazon belgilanmasa, mashq tanlangan mavzu (0–10, 20–100, 100–1000 …) bo‘yicha ketma-ket boradi.
-          Diapazon belgilansa, savollar faqat shu oraliqda ketma-ket keladi.
+          Diapazon belgilanmasa, mashq tanlangan mavzu (0–10, 20–100, 100–1000 …) sonlari ichidan aralash tartibda boradi.
+          Diapazon belgilansa, savollar faqat shu oraliqdagi sonlardan aralash tartibda keladi.
         </p>
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
