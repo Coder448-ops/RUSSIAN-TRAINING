@@ -6,23 +6,13 @@
  *  1. Every topic is in strict sequential order with no gaps (100…1000 all present).
  *  2. Russian / English / Uzbek spellings and Uzbek explanations.
  *  3. Every number's audio clips exist and are real MP3 files (all AI voices).
- *  4. Practice questions follow the pool in order and choices are neighbours.
+ *  4. Practice shuffling is covered in scripts/verify_shuffle.ts.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONTENT, LANGS, M6_VALUES, MODULE_IDS } from '../src/lib/content';
 import { englishNumber, englishPronunciation } from '../src/lib/english';
 import { russianNumber, russianNumberFem, uzbekNumber } from '../src/lib/numbers';
-import {
-  advanceCursor,
-  makeQuestion,
-  modulePool,
-  neighbourValues,
-  questionModeFor,
-  rangePool,
-  valueAt,
-} from '../src/lib/quiz';
-import { defaultProgress } from '../src/lib/storage';
 
 let failures = 0;
 function check(cond: boolean, msg: string) {
@@ -259,87 +249,6 @@ function sameStringArray(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
-/* ------------------------------------------------------------------ *
- * 4. Sequential practice engine
- * ------------------------------------------------------------------ */
-
-const progress = defaultProgress();
-
-// Module session: 20–100, 10 questions starting at 0 → 20, 21, … 29 in order.
-{
-  const pool = modulePool('ru', 'm4');
-  const got = Array.from({ length: 10 }, (_, i) => valueAt(pool, 0, i));
-  check(sameArray(got, range(20, 29)), `m4 first session: ${got.join(',')}`);
-}
-
-// Custom range 100–200, 150 questions: sequential, wraps around cleanly.
-{
-  const pool = rangePool(100, 200);
-  check(pool.values.length === 101 && pool.values[0] === 100 && pool.values[100] === 200, 'range pool 100..200');
-  const seq = Array.from({ length: 150 }, (_, i) => valueAt(pool, 0, i));
-  check(seq.slice(0, 101).every((v, i) => v === 100 + i), 'range pool must be 100,101,…,200');
-  check(seq[101] === 100 && seq[149] === 148, 'range pool wraps sequentially');
-  const cursorAfter10 = advanceCursor(pool, 0, 10);
-  check(cursorAfter10 === 10, 'cursor advances by answered count');
-  check(valueAt(pool, cursorAfter10, 0) === 110, 'next session continues at 110');
-  check(advanceCursor(pool, 95, 10) === 4, 'cursor wraps modulo pool size');
-}
-
-// Every question: sequential value, neighbour choices within pool, ascending, correct included.
-for (const lang of LANGS) {
-  for (const id of MODULE_IDS) {
-    const pool = modulePool(lang, id);
-    for (let i = 0; i < pool.values.length; i++) {
-      const value = valueAt(pool, 0, i);
-      for (const qmode of ['listen', 'choose'] as const) {
-        const q = makeQuestion(lang, qmode, value, pool);
-        check(q.value === value, `${lang}/${id}: question value`);
-        check(q.mode === qmode, `${lang}/${id}: question mode`);
-        check(q.words === CONTENT[lang].word(value), `${lang}/${id}: question words`);
-        check(q.choices.length === Math.min(4, pool.values.length), `${lang}/${id}: choice count`);
-        let sorted = true;
-        for (let c = 1; c < q.choices.length; c++) {
-          if (q.choices[c].value <= q.choices[c - 1].value) sorted = false;
-        }
-        check(sorted, `${lang}/${id} ${value}: choices not ascending`);
-        const valuesSet = new Set(q.choices.map((c) => c.value));
-        check(valuesSet.size === q.choices.length, `${lang}/${id} ${value}: duplicate choices`);
-        check(valuesSet.has(value), `${lang}/${id} ${value}: correct value missing`);
-        check(q.correctIndex >= 0 && q.choices[q.correctIndex].value === value, `${lang}/${id} ${value}: correctIndex`);
-        for (const c of q.choices) {
-          check(pool.values.includes(c.value), `${lang}/${id} ${value}: choice ${c.value} outside pool`);
-          const expectedLabel = qmode === 'listen' ? String(c.value) : CONTENT[lang].word(c.value);
-          check(c.label === expectedLabel, `${lang}/${id} ${value}: choice label «${c.label}»`);
-          const vi = pool.values.indexOf(value);
-          const ci = pool.values.indexOf(c.value);
-          check(Math.abs(ci - vi) <= 3 || pool.values.length <= 4,
-            `${lang}/${id} ${value}: far choice ${c.value}`);
-        }
-      }
-    }
-  }
-}
-
-// Neighbours never leave a custom range such as 21–45.
-{
-  const pool = rangePool(21, 45);
-  for (const v of pool.values) {
-    const near = neighbourValues(pool, v, 4);
-    check(near.length === 4, `range 21–45 neighbour count for ${v}`);
-    for (const n of near) {
-      check(n >= 21 && n <= 45, `range 21–45: neighbour ${n} outside range for ${v}`);
-    }
-    check(near.includes(v), `range 21–45: correct ${v} missing`);
-  }
-}
-
-// Mix mode alternates in a fixed, predictable order.
-for (let i = 0; i < 6; i++) {
-  check(questionModeFor('mix', i) === (i % 2 === 0 ? 'listen' : 'choose'), `mix mode at ${i}`);
-}
-check(questionModeFor('listen', 1) === 'listen', 'listen mode fixed');
-check(questionModeFor('choose', 0) === 'choose', 'choose mode fixed');
-
 /* ------------------------------------------------------------------ */
 
 if (failures === 0) {
@@ -348,4 +257,3 @@ if (failures === 0) {
   console.error(`${failures} FAILURES`);
   process.exit(1);
 }
-void progress;
