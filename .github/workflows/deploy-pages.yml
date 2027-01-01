@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - 'arena/**'
   workflow_dispatch:
 
 permissions:
@@ -32,11 +31,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify ranges, audio & PWA checks
-        run: |
-          npx tsx scripts/audit_ranges.ts
-          npx tsx scripts/verify.ts
-          npx tsx scripts/test_audio.ts
+      - name: Run tests (sequence, spellings, audio)
+        run: npm test
 
       - name: Build static site for GitHub Pages
         env:
