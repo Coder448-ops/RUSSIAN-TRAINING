@@ -1,23 +1,21 @@
 import type { LangId, ProgressState, TeacherConfig } from '../types';
 
-const LEGACY_KEY = 'rnt-progress-v1';
-const progressKey = (lang: LangId) => `rnt-progress-${lang}`;
-const LANG_KEY = 'rnt-lang';
+const LEGACY_PROGRESS_KEY = (lang: LangId) => `rnt-progress-${lang}`;
+const progressKey = (lang: LangId) => `rnt2-progress-${lang}`;
+const LANG_KEY = 'rnt2-lang';
+const THEME_KEY = 'rnt-theme';
 
 export const DEFAULT_TEACHER: TeacherConfig = {
-  unlockedAll: false,
-  modules: ['m1', 'm2', 'm3', 'm4', 'm5'],
-  difficulty: 'easy',
-  questionCount: 0,
   customRange: null,
-  trainingActive: false,
+  mode: 'listen',
   voice: '',
   rate: 1,
+  questionCount: 10,
 };
 
 export function defaultProgress(): ProgressState {
   return {
-    version: 2,
+    version: 3,
     totalAnswered: 0,
     correctCount: 0,
     streak: 0,
@@ -26,7 +24,7 @@ export function defaultProgress(): ProgressState {
     lastActiveDate: null,
     stats: {},
     recent: [],
-    unlocked: ['m1'],
+    cursors: {},
     teacher: { ...DEFAULT_TEACHER },
   };
 }
@@ -36,39 +34,33 @@ function parse(raw: string | null): ProgressState | null {
   try {
     const parsed = JSON.parse(raw) as Partial<ProgressState>;
     const base = defaultProgress();
-    const merged: ProgressState = {
+    return {
       ...base,
-      ...parsed,
-      version: 2,
+      totalAnswered: Number(parsed.totalAnswered) || 0,
+      correctCount: Number(parsed.correctCount) || 0,
+      streak: Number(parsed.streak) || 0,
+      bestStreak: Number(parsed.bestStreak) || 0,
+      daily: parsed.daily && typeof parsed.daily === 'object' ? parsed.daily : {},
+      lastActiveDate: typeof parsed.lastActiveDate === 'string' ? parsed.lastActiveDate : null,
+      stats: parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {},
+      recent: Array.isArray(parsed.recent) ? parsed.recent : [],
+      cursors: parsed.cursors && typeof parsed.cursors === 'object' ? parsed.cursors : {},
       teacher: { ...base.teacher, ...(parsed.teacher || {}) },
-      stats: parsed.stats || {},
-      recent: parsed.recent || [],
-      unlocked: parsed.unlocked && parsed.unlocked.length ? parsed.unlocked : ['m1'],
-      daily: parsed.daily || {},
     };
-    return merged;
   } catch {
     return null;
   }
 }
 
-/** Load progress for one language. Russian migrates from the legacy single-key store. */
+/** Load progress for one language. Older `rnt-progress-*` data is migrated once. */
 export function loadProgress(lang: LangId): ProgressState {
   try {
     const direct = parse(localStorage.getItem(progressKey(lang)));
     if (direct) return direct;
-    if (lang === 'ru') {
-      // Migrate pre-dual-language data into the Russian store.
-      const legacy = parse(localStorage.getItem(LEGACY_KEY));
-      if (legacy) {
-        localStorage.setItem(progressKey('ru'), JSON.stringify(legacy));
-        try {
-          localStorage.removeItem(LEGACY_KEY);
-        } catch {
-          /* ignore */
-        }
-        return legacy;
-      }
+    const legacy = parse(localStorage.getItem(LEGACY_PROGRESS_KEY(lang)));
+    if (legacy) {
+      saveProgress(lang, legacy);
+      return legacy;
     }
     return defaultProgress();
   } catch {
@@ -87,7 +79,7 @@ export function saveProgress(lang: LangId, state: ProgressState): void {
 export function clearProgress(lang: LangId): void {
   try {
     localStorage.removeItem(progressKey(lang));
-    if (lang === 'ru') localStorage.removeItem(LEGACY_KEY);
+    localStorage.removeItem(LEGACY_PROGRESS_KEY(lang));
   } catch {
     /* ignore */
   }
@@ -104,6 +96,22 @@ export function loadLang(): LangId {
 export function saveLang(lang: LangId): void {
   try {
     localStorage.setItem(LANG_KEY, lang);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function loadTheme(): 'light' | 'dark' {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+export function saveTheme(theme: 'light' | 'dark'): void {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
   } catch {
     /* ignore */
   }
