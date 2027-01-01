@@ -55,6 +55,9 @@ for (const lang of LANGS) {
   check(sameArray(byId.m4.values, range(20, 100)), `${lang}: m4 must be 20..100 in order`);
   check(sameArray(byId.m5.values, range(100, 1000)), `${lang}: m5 must be 100..1000 in order`);
   check(sameArray(byId.m6.values, M6_VALUES), `${lang}: m6 values`);
+  check(sameArray(byId.m6.values, range(1001, 10000)), `${lang}: m6 must be 1001..10000 in order`);
+  check(byId.m6.values.length === 9000, `${lang}: m6 must have 9000 numbers, got ${byId.m6.values.length}`);
+  check(byId.m6.values[0] === 1001 && byId.m6.values[8999] === 10000, `${lang}: m6 endpoints`);
 
   for (const m of modules) {
     for (let i = 0; i < m.values.length; i++) {
@@ -65,6 +68,19 @@ for (const lang of LANGS) {
     }
     check(m.lesson.length > 30, `${lang}/${m.id}: lesson text`);
     check(m.values.length > 0, `${lang}/${m.id}: no numbers`);
+  }
+}
+
+// Count and continuity report for every topic.
+for (const lang of LANGS) {
+  const parts = CONTENT[lang].modules.map((m) => `${m.id}=${m.values.length}`);
+  console.log(`numbers ${lang}: ${parts.join(' ')} (total ${CONTENT[lang].modules.reduce((n, m) => n + m.values.length, 0)})`);
+  for (const m of CONTENT[lang].modules) {
+    let contiguous = true;
+    for (let i = 1; i < m.values.length; i++) {
+      if (m.values[i] !== m.values[i - 1] + 1 && m.id !== 'm3') contiguous = false;
+    }
+    check(contiguous, `${lang}/${m.id}: values are not consecutive`);
   }
 }
 
