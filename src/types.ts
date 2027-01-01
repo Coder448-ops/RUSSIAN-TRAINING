@@ -1,26 +1,25 @@
-export type ModuleId = 'm1' | 'm2' | 'm3' | 'm4' | 'm5';
-
-export type GameMode = 'listen' | 'recognize' | 'random';
-
-export type Difficulty = 'easy' | 'medium' | 'hard';
-
-/** Learning language of the content (UI stays Uzbek). */
 export type LangId = 'ru' | 'en';
+
+export type ModuleId = 'm1' | 'm2' | 'm3' | 'm4' | 'm5' | 'm6';
+
+/** Practice session types. `mix` alternates listen / choose in order. */
+export type PracticeMode = 'listen' | 'choose' | 'mix';
+
+/** What a single question asks: hear → pick number, or see number → pick spelling. */
+export type QuestionMode = 'listen' | 'choose';
 
 export interface NumberEntry {
   value: number;
-  /** Spelling of the number in the learning language (Cyrillic for ru, Latin for en) */
+  /** Spelling in the learning language (Cyrillic for ru, Latin for en) */
   words: string;
-  /** Uzbek translation of the numeral */
+  /** Uzbek translation */
   uzbek: string;
-  /** Latin approximation of the pronunciation, friendly to Uzbek speakers */
+  /** Latin pronunciation approximation, friendly to Uzbek speakers */
   pronunciation: string;
-  /** Beginner-friendly Uzbek explanation */
+  /** Uzbek explanation shown on the learning card */
   explanation: string;
-  /** Short pattern hint shown on learning cards (optional) */
+  /** Short memory hint for special numbers */
   note?: string;
-  /** Marks anchor numbers such as tens / hundreds */
-  isKey?: boolean;
 }
 
 export interface ModuleDef {
@@ -28,11 +27,10 @@ export interface ModuleDef {
   title: string;
   subtitle: string;
   rangeLabel: string;
-  /** Inclusive numeric range used for training / mastery */
-  range: [number, number];
-  /** Uzbek lesson explaining how the numbers in this module are built */
+  /** Uzbek lesson text */
   lesson: string;
-  numbers: NumberEntry[];
+  /** Ordered numbers of this module (ascending, no gaps inside a topic) */
+  values: number[];
 }
 
 export interface NumberStat {
@@ -41,13 +39,12 @@ export interface NumberStat {
 }
 
 export interface QuizResult {
-  mode: GameMode;
+  mode: QuestionMode;
   value: number;
   correct: boolean;
   ts: number;
 }
 
-/** A selectable playback voice. `ai` voices play pre-generated Piper audio. */
 export interface VoiceOption {
   id: string;
   label: string;
@@ -55,20 +52,14 @@ export interface VoiceOption {
 }
 
 export interface TeacherConfig {
-  /** When true, every module is unlocked regardless of mastery */
-  unlockedAll: boolean;
-  /** Selected modules for a focused session */
-  modules: ModuleId[];
-  difficulty: Difficulty;
-  /** Number of questions in a guided session (0 = endless) */
-  questionCount: number;
-  /** Custom numeric range override (optional, inclusive) */
+  /** Custom inclusive range; null = use the selected topic */
   customRange: [number, number] | null;
-  trainingActive: boolean;
-  /** Playback voice id for the active language ('system' = browser voice) */
+  mode: PracticeMode;
   voice: string;
-  /** Speech speed multiplier, 0.5–1.5 */
+  /** Playback speed 0.5–1.5 */
   rate: number;
+  /** Questions per session, 0 = endless */
+  questionCount: number;
 }
 
 export interface ProgressState {
@@ -81,6 +72,7 @@ export interface ProgressState {
   lastActiveDate: string | null;
   stats: Record<string, NumberStat>;
   recent: QuizResult[];
-  unlocked: ModuleId[];
+  /** Sequential positions per topic key, so the next session continues in order */
+  cursors: Record<string, number>;
   teacher: TeacherConfig;
 }
