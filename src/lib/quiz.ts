@@ -2,12 +2,14 @@ import type { LangId, ModuleId, PracticeMode, QuestionMode } from '../types';
 import { CONTENT, getModule } from './content';
 
 /**
- * Sequential question engine.
+ * Practice question engine.
  *
- * A session walks through its number pool in ascending order, starting at the
- * saved cursor of the pool. Nothing jumps: questions are consecutive numbers
- * (e.g. 100, 101, 102 …), and answer choices are the neighbouring numbers of
- * the correct one — never far-away random values.
+ * The pool of a module (or custom range) stays in ascending order for the
+ * Learn pages. In Practice, every session builds a shuffled deck from the
+ * pool: questions come in random order, never two consecutive numbers in a
+ * row, and when a deck is used up a fresh shuffle continues without
+ * continuing the previous number. Answer choices are the neighbouring values
+ * of the correct one, shown in random order.
  */
 
 export interface Choice {
@@ -19,18 +21,20 @@ export interface Question {
   mode: QuestionMode;
   value: number;
   words: string;
-  /** Choices sorted ascending by numeric value */
+  /** Choices in shuffled order */
   choices: Choice[];
   correctIndex: number;
 }
 
 export interface Pool {
-  /** Stable cursor key, e.g. `m5` or `r100-200` */
+  /** Stable key, e.g. `m5` or `r100-200` */
   key: string;
   /** Ordered values, strictly ascending */
   values: number[];
   label: string;
 }
+
+export type Rng = () => number;
 
 export function modulePool(lang: LangId, id: ModuleId): Pool {
   const mod = getModule(lang, id);
@@ -45,19 +49,73 @@ export function rangePool(lo: number, hi: number): Pool {
   return { key: `r:${a}-${b}`, values, label: `${a}–${b} oralig‘i` };
 }
 
-/** Value for question `index` (0-based) of a session starting at `start`. */
-export function valueAt(pool: Pool, start: number, index: number): number {
-  const size = pool.values.length;
-  if (size === 0) return 0;
-  const pos = (((start + index) % size) + size) % size;
-  return pool.values[pos];
+/* ------------------------------ Shuffle ------------------------------ */
+
+/** Fisher–Yates shuffle; returns a new array and never changes the input. */
+export function shuffle<T>(items: T[], rng: Rng = Math.random): T[] {
+  const out = items.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
-/** Cursor after answering `answered` questions from `start`. */
-export function advanceCursor(pool: Pool, start: number, answered: number): number {
-  const size = pool.values.length;
-  if (size === 0) return 0;
-  return (start + answered) % size;
+function isNeighbourIndex(a: number, b: number): boolean {
+  return Math.abs(a - b) === 1;
+}
+
+/**
+ * Shuffled deck of all pool values.
+ *
+ * For pools of 4+ values no two adjacent deck entries are consecutive numbers.
+ * If `prevValue` is given (the last value of the previous deck), the new deck
+ * does not start next to it, so cycling a small pool never continues in order.
+ */
+export function buildDeck(pool: Pool, rng: Rng = Math.random, prevValue?: number): number[] {
+  const n = pool.values.length;
+  if (n === 0) return [];
+  const prevIdx = prevValue === undefined ? -1 : pool.values.indexOf(prevValue);
+  const strict = n >= 4;
+
+  for (let attempt = 0; attempt < 500; attempt++) {
+    const order = shuffle(Array.from({ length: n }, (_, i) => i), rng);
+    let ok = true;
+    for (let i = 1; i < n; i++) {
+      if (strict && isNeighbourIndex(order[i], order[i - 1])) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok && strict && prevIdx >= 0) {
+      // The first value must not continue the previous deck. Swap it with a
+      // fitting value and keep both sides of the swap free of neighbours.
+      const oldFirst = order[0];
+      const frontOk = (idx: number) => idx !== prevIdx && !isNeighbourIndex(idx, prevIdx);
+      if (!frontOk(oldFirst)) {
+        let j = -1;
+        for (let k = 1; k < n; k++) {
+          const idx = order[k];
+          const okAtFront = frontOk(idx) && !isNeighbourIndex(idx, order[1]);
+          const oldAtK =
+            !isNeighbourIndex(oldFirst, order[k - 1]) &&
+            (k === n - 1 || !isNeighbourIndex(oldFirst, order[k + 1]));
+          if (okAtFront && oldAtK) {
+            j = k;
+            break;
+          }
+        }
+        if (j < 0) {
+          ok = false;
+        } else {
+          [order[0], order[j]] = [order[j], order[0]];
+        }
+      }
+    }
+    if (ok) return order.map((i) => pool.values[i]);
+  }
+  // Fallback for tiny pools where the restrictions cannot be met.
+  return shuffle(pool.values, rng);
 }
 
 /** Neighbouring values around `value` inside the pool (ascending). */
@@ -77,14 +135,24 @@ export function neighbourValues(pool: Pool, value: number, count: number): numbe
 }
 
 /** Build a question for `value`. `mode` decides what is asked. */
-export function makeQuestion(lang: LangId, mode: QuestionMode, value: number, pool: Pool): Question {
+export function makeQuestion(
+  lang: LangId,
+  mode: QuestionMode,
+  value: number,
+  pool: Pool,
+  rng: Rng = Math.random,
+): Question {
   const content = CONTENT[lang];
   const words = content.word(value);
   const neighbours = neighbourValues(pool, value, 4);
-  const choices: Choice[] = neighbours.map((v) => ({
-    value: v,
-    label: mode === 'listen' ? String(v) : content.word(v),
-  }));
+  // Choices are the neighbours of the correct value, shown in random order.
+  const choices: Choice[] = shuffle(
+    neighbours.map((v) => ({
+      value: v,
+      label: mode === 'listen' ? String(v) : content.word(v),
+    })),
+    rng,
+  );
   const correctIndex = choices.findIndex((c) => c.value === value);
   return { mode, value, words, choices, correctIndex };
 }
