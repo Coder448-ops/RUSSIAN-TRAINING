@@ -24,6 +24,26 @@
       rel="stylesheet"
     />
     <script>
+      // Remove any service worker and cache left by an older version of the site,
+      // so the browser always loads the current build and audio files.
+      (function () {
+        try {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (r) { r.unregister(); });
+            }).catch(function () {});
+          }
+          if (window.caches && caches.keys) {
+            caches.keys().then(function (keys) {
+              keys.forEach(function (k) {
+                if (k.indexOf('rnt-') === 0) caches.delete(k);
+              });
+            }).catch(function () {});
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script>
       // Restore clean SPA URL when redirected from GitHub Pages 404.html
       (function () {
         try {
