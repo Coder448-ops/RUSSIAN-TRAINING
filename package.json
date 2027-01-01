@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:gh": "VITE_BASE_PATH=/RUSSIAN-TRAINING/ npm run build",
     "preview": "vite preview --host",
+    "test": "npx tsx scripts/verify.ts && npx tsx scripts/test_audio.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
