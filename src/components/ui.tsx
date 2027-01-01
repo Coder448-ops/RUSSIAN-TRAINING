@@ -15,6 +15,8 @@ export function Card({
 const TONES: Record<string, string> = {
   indigo: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-300',
   emerald: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300',
+  amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-300',
+  rose: 'bg-rose-500/10 text-rose-600 dark:text-rose-300',
   slate: 'bg-slate-500/10 text-slate-600 dark:text-slate-300',
 };
 
