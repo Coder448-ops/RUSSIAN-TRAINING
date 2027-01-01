@@ -1,81 +1,126 @@
-# Raqamlar — Shaxsiy O'qituvchi (Ruscha · Inglizcha)
+# Raqamlar — Ruscha va Inglizcha sonlarni o‘rganish
 
-Zamonaviy, interaktiv va o‘yin tarzida qurilgan raqamlar o‘quv platformasi.
-O‘qitish tili — **o‘zbekcha**; o‘rganish tillari — **ruscha** 🇷🇺 va **inglizcha** 🇬🇧
-(bosqichlar, talaffuz va tushuntirishlar har ikkala til uchun alohida).
+O‘zbek tilida o‘qitiladigan, telefonda ham juda qulay raqamlar o‘quv sayti.
+O‘rganiladigan tillar: **ruscha** 🇷🇺 va **inglizcha** 🇬🇧 — har birining o‘z
+progressi, ovozi va sozlamalari bor.
+
+Sayt: **https://coder448-ops.github.io/RUSSIAN-TRAINING/**
 
 ## Imkoniyatlar
 
-- **Ikki mustaqil til yo‘nalishi**: bosh sahifadagi til tanlagich 🇷🇺/🇬🇧 orqali
-  almashtiriladi. Modullar, talaffuz, mashqlar, qiyinlik va **progress alohida**
-  saqlanadi (`rnt-progress-ru` / `rnt-progress-en`).
-- **5 ta o‘quv moduli** (ikkala til uchun): 0–10, 11–20, 20–100, 100–1000, 1000+.
-  Namunalar: `1 One`, `13 Thirteen`, `25 Twenty-five`, `100 One hundred`,
-  `1000 One thousand`.
-- **3 ta o‘yin rejimi**:
-  - *Eshitib tanlang* — sonni eshitib, to‘g‘ri raqamni tanlang.
-  - *Sonni tanib oling* — raqamni ko‘rib, til yozilishini tanlang.
-  - *Aralash mashq* — barcha turlardan tasodifiy savollar.
-- **QAT’IY diapazon cheklovi**: o‘qituvchi panelida min/max, til, ovoz, tezlik va
-  savollar soni **mashq boshlanishidan OLDIN** belgilanadi. Belgilangan
-  `[min, max]` oralig‘ida har bir savol, har bir variant va har bir ovozli son
-  **faqat shu oraliqdan** tanlanadi (masalan, 21–45 da hech qachon 100/500
-  chiqmaydi). Har bir generatsiya qilingan son ovoz chiqarishdan oldin tekshiriladi.
-- **Sun’iy intellekt ovozlari (Piper TTS)**: brauzer sintezi asosiy emas —
-  o‘zlarmiz yaratgan MP3 fayllar (`public/audio/{til}/{ovoz}/…`) ijro etiladi.
-  Rus: **Irina**, **Dmitri**; ingliz: **Lessac**. Butun sonlar to‘liq talaffuz
-  bilan aytiladi (47 → «сорок семь» / «forty-seven»). Ovoz va tezlik (0.5–1.5×)
-  o‘qituvchi panelidan tanlanadi. Fayllar brauzer keshida saqlanadi; sun’iy
-  ovoz yoki fayl mavjud bo‘lmasa — tizim sintezi (speechSynthesis) avtomatik
-  zaxira sifatida ishlatiladi. **Hech qanday to‘lovli API ishlatilmaydi.**
-- **Aqlli qiyinlik tizimi**: xato qilingan sonlarni ko‘proq takrorlash,
-  modullarni bosqichma-bosqich ochish.
-- **O‘qituvchi paneli**: til, diapazon (0–999 999), ovoz, tezlik, qiyinlik,
-  savollar soni, mashqni boshlash/to‘xtatish, natijalarni kuzatish, progressni
-  tozalash.
-- **Statistika paneli**: jami savollar, to‘g‘ri javoblar, aniqlik, streak,
-  ochilgan modullar, zaif guruhlar, so‘nggi natijalar.
-- **Qorong‘i/yorug‘ rejimi**, responsive dizayn; barcha tugmalar ishlaydi.
-- **Mahalliy saqlash**: `localStorage`, alohida kalitlar bilan. Backend yo‘q,
-  to‘lovli API yo‘q.
+- **6 ta mavzu** (ikkala til uchun bir xil): `0–10`, `11–20`, `O‘nliklar`
+  (20, 30 … 90), `20–100`, `100–1000`, `1000+`.
+- **To‘liq va ketma-ket ro‘yxat**: `20–100` mavzusida 20, 21, 22 … 100;
+  `100–1000` mavzusida 100, 101, 102, 103 … 120, 121, 122 … 1000 — barcha
+  sonlar tartib bilan, tushib qolmasdan va sakramasdan beriladi.
+  O‘rganish sahifasida sahifalab (10 tadan) o‘qiladi, kerakli sonni qidirib
+  topish ham mumkin, "Shu sahifani ketma-ket eshitish" tugmasi bor.
+- **Har bir son uchun**: raqam, ruscha/inglizcha yozilishi, o‘zbekcha
+  o‘qilishi, o‘zbekcha ma’nosi, maxsus eslatma (masalan, 40 — forty) va
+  eshitish tugmasi.
+- **Tayyor MP3 ovozlar** (Piper TTS bilan repo ichida yaratilgan, to‘lovli API
+  yo‘q): ruscha **Irina** (ayol) va **Dmitriy** (erkak), inglizcha **Lessac**.
+  0–999 gacha har bir son, ruscha «odna/dve» shakllari va «тысяча/миллион»
+  kabi so‘zlar alohida fayl. Katta sonlar (masalan 1234) bir nechta tayyor
+  fayldan uzluksiz birlashtiriladi. Fayl topilmasa yoki internet bo‘lmasa,
+  brauzerning o‘z ovozi (`speechSynthesis`) zaxira sifatida ishlaydi.
+- **Mashq rejimlari**: *Eshitib tanlang*, *Yozilishini tanlang*, *Aralash
+  mashq*. Savollar havuz bo‘yicha **ketma-ket** keladi (100, 101, 102 …) va
+  keyingi mashq oxirgi to‘xtagan sondan davom etadi. Variantlar faqat
+  qo‘shni sonlardan olinadi va o‘sish tartibida ko‘rsatiladi.
+- **O‘qituvchi paneli**: til, diapazon (tayyor oraliqlar yoki o‘z min–max),
+  ovoz, tezlik (0.5×–1.5×), savollar soni (5, 10, 20 yoki cheksiz) va mashq
+  turi.
+- **Statistika**: javoblar, aniqlik, kunlik ketma-ketlik, mavzular bo‘yicha
+  aniqlik. Progress `localStorage`da har bir til uchun alohida saqlanadi
+  (`rnt2-progress-ru`, `rnt2-progress-en`).
+- **Qorong‘i / yorug‘ rejim**, mobil uchun pastki navigatsiya, PWA (telefonga
+  o‘rnatish mumkin).
 
 ## Texnologiyalar
 
-React + TypeScript · Tailwind CSS · Lucide · Framer Motion · Vite.
+React 18 + TypeScript + Vite 5 + Tailwind CSS 3 + lucide-react.
 Ovoz: [Piper TTS](https://github.com/rhasspy/piper) (mahalliy, bepul) + lameenc.
+
+## Sayt tuzilishi
+
+```
+index.html                  kirish sahifasi (PWA, mavzu, SPA yo‘naltirish)
+src/
+  main.tsx, App.tsx         ilova kirish nuqtasi va yo‘nalishlar
+  index.css                 Tailwind va umumiy uslublar
+  types.ts                  umumiy tiplar
+  context/AppContext.tsx    til, mavzu, progress, statistika holati
+  lib/
+    numbers.ts              ruscha yozilish, talaffuz, o‘zbekcha tarjima
+    english.ts              inglizcha yozilish, talaffuz, eslatmalar
+    content.ts              tillar, mavzular (values), audio bo‘laklari
+    audio.ts                MP3 ijro etish (Web Audio zanjiri) + zaxira
+    speech.ts               brauzer sintezi (zaxira ovoz)
+    quiz.ts                 ketma-ket savol va variantlar generatori
+    storage.ts              localStorage (har til uchun alohida)
+  components/               Layout, NumberCard, SpeakButton, ui
+  pages/
+    Home.tsx                bosh sahifa, til kartochkalari, statistika
+    Learn.tsx               mavzular, dars, ketma-ket sonlar ro‘yxati
+    Practice.tsx            mashq sozlash va o‘ynash ekrani
+    Teacher.tsx             o‘qituvchi paneli
+public/
+  audio/{ru,en}/{ovoz}/     tayyor MP3 fayllar (0–999.mp3, fem/, scale/)
+  icons/, manifest.webmanifest, sw.js, 404.html
+scripts/
+  verify.ts                 sonlar ketma-ketligi, yozilish va audio testlari
+  test_audio.ts             audio pleyer testlari (soxta brauzer bilan)
+  list_audio_texts.ts       kerakli audio matnlari ro‘yxati (JSON)
+  generate_audio.py         Piper bilan MP3 yaratish
+```
 
 ## Ishga tushirish
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # ishlab chiqarish uchun yig‘ish
-npm run preview  # yig‘ilgan versiyani ko‘rish
+npm run dev       # http://localhost:5173
+npm test          # ketma-ketlik, yozilish, audio va pleyer testlari
+npm run build     # ishlab chiqarish uchun yig‘ish
+npm run preview   # yig‘ilgan saytni ko‘rish
 ```
+
+GitHub Pages uchun build:
+
+```bash
+VITE_BASE_PATH=/RUSSIAN-TRAINING/ npm run build
+```
+
+`.github/workflows/deploy-pages.yml` har `main`ga push qilinganda testlarni
+ishlatadi, build qiladi va `https://coder448-ops.github.io/RUSSIAN-TRAINING/`
+manziliga joylaydi.
 
 ## Ovoz fayllarini qayta yaratish
 
-MP3 lar `public/audio/` ichida saqlanadi (taxminan 3 400 ta, ~35 MB).
-Qayta generatsiya qilish uchun:
+MP3 fayllar `public/audio/` ichida saqlanadi. Ularni Piper TTS bilan qayta
+yaratish uchun:
 
 ```bash
-# 1) Piper modellari (.tts-models/) va venv (.tts-venv/) tayyor bo‘lishi kerak
-# 2) Dastur ishlatadigan matnlar ro‘yxati (CONTENT kodidan aynan shu kod chiqadi):
+# 1) Piper modellarini .tts-models/ ga, kutubxonalarni .tts-venv/ ga o‘rnating:
+#    ru_RU-irina-medium.onnx(.json), ru_RU-dmitri-medium.onnx(.json),
+#    en_US-lessac-medium.onnx(.json)
+#    pip: piper-tts, numpy, lameenc
+# 2) Sayt ishlatadigan barcha matnlar ro‘yxatini oling:
 npx tsx scripts/list_audio_texts.ts > /tmp/audio_texts.json
-# 3) MP3 larni yaratish (mavjud fayllar o‘tkazib ketiladi):
+# 3) Faqat yetishmayotgan fayllarni yarating (mavjudlari o‘tkaziladi):
 .tts-venv/bin/python scripts/generate_audio.py /tmp/audio_texts.json
-# 4) Qabul qilinishi shart bo‘lgan tekshiruvlar:
-npx tsx scripts/verify.ts
+#    Hammasini qaytadan yaratish: ... --force
+# 4) Tekshiring:
+npm test
 ```
 
-Modellar `github.com` dagi oddiy (LFS bo‘lmagan) Piper ovoz reponlaridan
-olinadi; `.tts-models/` va `.tts-venv/` `.gitignore` da.
+`.tts-models/` va `.tts-venv/` `.gitignore`da — ular repoga qo‘shilmaydi.
+Matnlar ro‘yxati `src/lib/content.ts` dagi `parts()` bilan bir xil mantiqdan
+olinadi, shuning uchun sayt va audio hech qachon farq qilmaydi.
 
-## Qisqa foydalanish
+## Foydalanish
 
-1. **Bosh sahifa** — tilni tanlang 🇷🇺/🇬🇧, statistika va modullar holati.
-2. **O‘rganish** — modul tanlang, har bir sonning yozilishi, talaffuzi va
-   o‘zbekcha ma’nosini o‘rganing, eshitish tugmasini bosing.
-3. **Mashq** — o‘yin rejimini tanlang, sozlamalarni belgilang va o‘ynang.
-4. **O‘qituvchi** — til, diapazon, ovoz va tezlikni belgilang, mashqni
-   boshqaring va natijalarni kuzating.
+1. **Asosiy** — tilni tanlang (🇷🇺/🇬🇧), statistikani ko‘ring.
+2. **O‘rganish** — mavzuni tanlang, sonlarni ketma-ket o‘qing va eshiting.
+3. **Mashq** — rejim va mavzuni tanlang, ketma-ket savollarga javob bering.
+4. **O‘qituvchi** — til, diapazon, ovoz, tezlik va savollar sonini belgilang.
