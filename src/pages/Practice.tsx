@@ -177,14 +177,9 @@ export function Practice() {
     recordAnswer(value, question.mode, ok);
     // Continue from the next number even if this answer was wrong.
     setCursor(pool.key, advanceCursor(pool, start, n));
-    if (ok) {
-      clearTimer();
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null;
-        goNext();
-      }, 950);
-    } else {
-      // Teach: say the correct number aloud right away.
+    // The learner moves on with the "Keyingi savol" button, so the next
+    // number never plays before they are ready to hear it.
+    if (!ok || question.mode === 'choose') {
       playNumber(lang, value, { voice: teacher.voice, rate: teacher.rate });
     }
   };
@@ -346,6 +341,7 @@ export function Practice() {
   if (!question || !pool) return null;
   const progressValue = count > 0 ? Math.min(1, index / count) : 0;
   const correctLabel = question.words;
+  const correctUzbek = content.entry(value).uzbek;
   const voiceName = resolveVoice(lang, teacher.voice);
 
   return (
@@ -373,13 +369,16 @@ export function Practice() {
       <Card className="p-5 sm:p-7">
         {question.mode === 'listen' ? (
           <>
-            <div className="text-center text-sm font-semibold muted">
+            <div className="text-center text-base font-extrabold text-slate-900 dark:text-white">
+              Bu necha?
+            </div>
+            <div className="mt-0.5 text-center text-sm font-semibold muted">
               Sonni eshiting va to‘g‘ri raqamni tanlang
             </div>
             <div className="my-6 flex flex-col items-center gap-3">
               <SpeakButton key={`listen-${index}-${pool.key}`} value={value} size="lg" autoPlay />
               <span className="text-xs muted">
-                Ovoz: {voiceName === 'system' ? 'telefon ovozi' : voiceName} · {teacher.rate}×
+                Ovoz: {voiceName === 'system' ? 'telefon ovozi' : voiceName} · {teacher.rate}× · qayta eshitish uchun tugmani bosing
               </span>
             </div>
           </>
@@ -434,7 +433,9 @@ export function Practice() {
             <div className="text-sm font-bold text-rose-600 dark:text-rose-300">
               Xato. To‘g‘ri javob: {value} — «{correctLabel}»
             </div>
-            <div className="mt-1 text-xs muted">Eshitib, yana bir bor takrorlang va davom eting.</div>
+            <div className="mt-1 text-xs muted">
+              O‘zbekcha: «{correctUzbek}». Son yana eshitildi — takrorlang va davom eting.
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -443,13 +444,26 @@ export function Practice() {
               }}
               className="btn-primary mt-3 w-full py-3"
             >
-              Davom etish <ArrowRight className="h-5 w-5" />
+              Keyingi savol <ArrowRight className="h-5 w-5" />
             </button>
           </div>
         )}
         {result === 'correct' && (
-          <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-emerald-500/10 py-3 text-sm font-bold text-emerald-600 dark:text-emerald-300">
-            <Check className="h-5 w-5" /> To‘g‘ri! {value} — «{correctLabel}»
+          <div className="mt-5 rounded-2xl bg-emerald-500/10 p-4">
+            <div className="flex items-center justify-center gap-2 text-sm font-bold text-emerald-600 dark:text-emerald-300">
+              <Check className="h-5 w-5" /> To‘g‘ri! {value} — «{correctLabel}»
+            </div>
+            <div className="mt-1 text-center text-xs muted">O‘zbekcha: «{correctUzbek}»</div>
+            <button
+              type="button"
+              onClick={() => {
+                clearTimer();
+                goNext();
+              }}
+              className="btn-primary mt-3 w-full py-3"
+            >
+              Keyingi savol <ArrowRight className="h-5 w-5" />
+            </button>
           </div>
         )}
       </Card>
