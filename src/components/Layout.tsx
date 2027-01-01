@@ -1,92 +1,60 @@
-import { NavLink, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import {
-  LayoutDashboard,
-  BookOpen,
-  Gamepad2,
-  GraduationCap,
-  Moon,
-  Sun,
-  Sparkles,
-  X,
-  Menu,
-} from 'lucide-react';
-import { useState } from 'react';
+import { NavLink } from 'react-router-dom';
+import { Home, BookOpen, Gamepad2, GraduationCap, Moon, Sun, Hash } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { CONTENT } from '../lib/content';
-import { InstallAppButton } from './InstallAppButton';
 
 const NAV = [
-  { to: '/', label: 'Bosh sahifa', icon: LayoutDashboard, end: true },
+  { to: '/', label: 'Asosiy', icon: Home, end: true },
   { to: '/learn', label: "O'rganish", icon: BookOpen },
-  { to: '/train', label: 'Mashq', icon: Gamepad2 },
+  { to: '/practice', label: 'Mashq', icon: Gamepad2 },
   { to: '/teacher', label: "O'qituvchi", icon: GraduationCap },
 ];
 
 function Logo() {
   return (
-    <div className="flex items-center gap-3 px-2">
-      <div className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-glow">
-        <Sparkles className="h-5 w-5" />
+    <div className="flex items-center gap-2.5">
+      <div className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/30">
+        <Hash className="h-5 w-5" />
       </div>
       <div className="leading-tight">
-        <div className="font-display text-lg font-bold text-slate-900 dark:text-white">Raqamlar</div>
-        <div className="text-xs text-slate-500 dark:text-slate-400">Shaxsiy o&apos;qituvchi</div>
+        <div className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Raqamlar</div>
+        <div className="text-[11px] muted">Ruscha · Inglizcha</div>
       </div>
     </div>
   );
 }
 
-function NavItems({ onNavigate }: { onNavigate?: () => void }) {
-  return (
-    <nav className="flex flex-col gap-1.5">
-      {NAV.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
-              isActive
-                ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-glow'
-                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`
-          }
-        >
-          <item.icon className="h-5 w-5" />
-          {item.label}
-        </NavLink>
-      ))}
-    </nav>
-  );
-}
-
-function LangQuickSwitch() {
+function LangSwitch() {
   const { lang, setLang } = useApp();
-  const next = lang === 'ru' ? 'en' : 'ru';
   return (
-    <button
-      type="button"
-      onClick={() => setLang(next)}
-      aria-label={`Tilni almashtirish (${CONTENT[next].label})`}
-      title={`Faol: ${CONTENT[lang].label} — ${CONTENT[next].label}ga o‘tish`}
-      className="ghost-btn px-2.5 py-2 text-xs font-semibold"
-    >
-      <span className="text-base leading-none">{CONTENT[lang].flag}</span>
-      <span className="hidden sm:inline">{CONTENT[lang].shortLabel}</span>
-    </button>
+    <div className="flex rounded-full border border-slate-200 bg-white/70 p-1 dark:border-slate-700 dark:bg-slate-900/70">
+      {(['ru', 'en'] as const).map((id) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => setLang(id)}
+          aria-pressed={lang === id}
+          className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold transition ${
+            lang === id
+              ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow'
+              : 'text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <span className="text-sm leading-none">{id === 'ru' ? '🇷🇺' : '🇬🇧'}</span>
+          <span>{id === 'ru' ? 'RU' : 'EN'}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
-function ThemeToggle() {
+function ThemeButton() {
   const { theme, toggleTheme } = useApp();
   return (
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label="Mavzuni o'zgartirish"
-      className="ghost-btn px-3"
+      aria-label="Kunduzgi yoki tungi rejim"
+      className="btn-ghost px-3 py-2"
     >
       {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
     </button>
@@ -94,88 +62,64 @@ function ThemeToggle() {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const location = useLocation();
-
   return (
     <div className="min-h-screen bg-app bg-app-gradient">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-6 border-r border-slate-200/70 bg-white/70 px-4 py-6 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-900/60 md:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-7 border-r border-slate-200/70 bg-white/70 px-4 py-6 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-900/60 md:flex">
         <Logo />
-        <NavItems />
-        <div className="mt-auto space-y-3">
-          <InstallAppButton variant="sidebar" />
-          <div className="rounded-2xl bg-gradient-to-br from-indigo-500/10 to-violet-500/10 p-4 text-sm text-slate-600 dark:text-slate-300">
-            <p className="font-semibold text-slate-800 dark:text-white">Mashq qildingizmi?</p>
-            <p className="mt-1 text-xs">Har kuni kichik mashq — katta natija.</p>
-          </div>
+        <nav className="flex flex-col gap-1.5">
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-semibold transition ${
+                  isActive
+                    ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/25'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`
+              }
+            >
+              <item.icon className="h-5 w-5" />
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto rounded-2xl bg-indigo-500/10 p-4 text-xs leading-relaxed muted">
+          <p className="mb-1 font-bold text-slate-800 dark:text-white">Maslahat</p>
+          Har kuni 10 daqiqa mashq qiling. Sonlar ketma-ket, tartib bilan o‘rganiladi.
         </div>
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/70 bg-white/80 px-4 py-3 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-900/80 md:hidden">
+      {/* Mobile header */}
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200/70 bg-white/80 px-4 py-3 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-900/80 md:hidden">
         <Logo />
         <div className="flex items-center gap-1.5">
-          <InstallAppButton variant="compact" />
-          <LangQuickSwitch />
-          <ThemeToggle />
-          <button type="button" onClick={() => setMobileOpen(true)} className="ghost-btn px-3" aria-label="Menyu">
-            <Menu className="h-5 w-5" />
-          </button>
+          <LangSwitch />
+          <ThemeButton />
         </div>
       </header>
 
-      {/* Mobile drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <motion.aside
-            initial={{ x: '-100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '-100%' }}
-            className="absolute inset-y-0 left-0 flex w-72 flex-col gap-6 bg-white px-4 py-6 shadow-2xl dark:bg-slate-900"
-          >
-            <div className="flex items-center justify-between">
-              <Logo />
-              <button type="button" onClick={() => setMobileOpen(false)} className="ghost-btn px-3" aria-label="Yopish">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <NavItems onNavigate={() => setMobileOpen(false)} />
-            <div className="mt-auto">
-              <InstallAppButton variant="sidebar" />
-            </div>
-          </motion.aside>
-        </div>
-      )}
-
-      {/* Main */}
-      <main className="mx-auto w-full max-w-6xl px-4 pt-6 pb-24 md:pl-72 md:pr-8 md:py-10">
-        <div className="mb-6 hidden items-center justify-between md:flex">
-          <div className="text-sm text-slate-500 dark:text-slate-400">
-            {location.pathname === '/' && 'Bosh sahifa'}
-            {location.pathname.startsWith('/learn') && "O'rganish markazi"}
-            {location.pathname.startsWith('/train') && 'Mashq va o‘yinlar'}
-            {location.pathname.startsWith('/teacher') && "O'qituvchi paneli"}
-          </div>
-          <div className="flex items-center gap-2">
-            <InstallAppButton variant="compact" />
-            <LangQuickSwitch />
-            <ThemeToggle />
-          </div>
+      <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 md:pb-12 md:pl-72 md:pr-8 md:pt-8">
+        <div className="mb-6 hidden items-center justify-end gap-2 md:flex">
+          <LangSwitch />
+          <ThemeButton />
         </div>
         {children}
       </main>
 
-      {/* Mobile bottom nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200/70 bg-white/90 px-2 py-2 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-900/90 md:hidden">
+      {/* Mobile bottom navigation */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-slate-200/70 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-900/95 md:hidden"
+      >
         {NAV.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
             className={({ isActive }) =>
-              `flex flex-1 flex-col items-center gap-1 rounded-lg py-1.5 text-[11px] font-semibold transition ${
+              `flex flex-1 flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-semibold transition ${
                 isActive ? 'text-indigo-600 dark:text-indigo-300' : 'text-slate-500 dark:text-slate-400'
               }`
             }
