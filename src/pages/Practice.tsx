@@ -16,13 +16,12 @@ import { CONTENT, MODULE_IDS, resolveVoice } from '../lib/content';
 import { playNumber, stopNumberAudio } from '../lib/audio';
 import {
   PRACTICE_MODE_INFO,
-  advanceCursor,
+  buildDeck,
   makeQuestion,
   modulePool,
   questionCountLabel,
   questionModeFor,
   rangePool,
-  valueAt,
   type Pool,
 } from '../lib/quiz';
 import type { ModuleId, PracticeMode } from '../types';
@@ -55,7 +54,7 @@ function isPracticeMode(v: string | null): v is PracticeMode {
 }
 
 export function Practice() {
-  const { lang, progress, recordAnswer, setCursor } = useApp();
+  const { lang, progress, recordAnswer } = useApp();
   const [params, setParams] = useSearchParams();
   const content = CONTENT[lang];
   const teacher = progress.teacher;
@@ -75,7 +74,8 @@ export function Practice() {
   const [scope, setScope] = useState<Scope>(initialScope);
   const [mode, setMode] = useState<PracticeMode>(isPracticeMode(modeParam) ? modeParam : teacher.mode);
   const [pool, setPool] = useState<Pool | null>(null);
-  const [start, setStart] = useState(0);
+  const [deck, setDeck] = useState<number[]>([]);
+  const [deckPos, setDeckPos] = useState(0);
   const [index, setIndex] = useState(0);
   const [answered, setAnswered] = useState(0);
   const [correct, setCorrect] = useState(0);
@@ -109,10 +109,11 @@ export function Practice() {
       clearTimer();
       stopNumberAudio();
       const p = buildPool(sc);
-      const st = progress.cursors[p.key] ?? 0;
       answeredRef.current = 0;
       setPool(p);
-      setStart(st);
+      // Shuffled deck: questions come in random order, never in sequence.
+      setDeck(buildDeck(p));
+      setDeckPos(0);
       setScope(sc);
       setMode(md);
       setIndex(0);
@@ -122,7 +123,7 @@ export function Practice() {
       setResult(null);
       setPhase('play');
     },
-    [buildPool, progress.cursors],
+    [buildPool],
   );
 
   // Auto-start when launched from the teacher panel or the learning page.
@@ -143,7 +144,7 @@ export function Practice() {
   }, []);
 
   const qMode = questionModeFor(mode, index);
-  const value = pool ? valueAt(pool, start, index) : 0;
+  const value = pool && deck.length > 0 ? deck[deckPos % deck.length] : 0;
   const question = useMemo(
     () => (pool ? makeQuestion(lang, qMode, value, pool) : null),
     [lang, qMode, value, pool],
@@ -160,6 +161,14 @@ export function Practice() {
       finish();
       return;
     }
+    // Move through the shuffled deck. When it is used up, shuffle again and
+    // make sure the new deck does not continue with the number just shown.
+    if (pool && deckPos + 1 >= deck.length) {
+      setDeck(buildDeck(pool, Math.random, value));
+      setDeckPos(0);
+    } else {
+      setDeckPos((p) => p + 1);
+    }
     setIndex((i) => i + 1);
     setSelected(null);
     setResult(null);
@@ -175,8 +184,6 @@ export function Practice() {
     setAnswered(n);
     if (ok) setCorrect((c) => c + 1);
     recordAnswer(value, question.mode, ok);
-    // Continue from the next number even if this answer was wrong.
-    setCursor(pool.key, advanceCursor(pool, start, n));
     // The learner moves on with the "Keyingi savol" button, so the next
     // number never plays before they are ready to hear it.
     if (!ok || question.mode === 'choose') {
@@ -197,14 +204,13 @@ export function Practice() {
   };
 
   const setupPool = buildPool(scope);
-  const setupCursor = progress.cursors[setupPool.key] ?? 0;
   const langWord = lang === 'ru' ? 'ruscha' : 'inglizcha';
 
   /* ------------------------------- Setup ------------------------------- */
   if (phase === 'setup') {
     return (
       <div className="space-y-5">
-        <PageTitle title="Mashq" subtitle="Sonlar ketma-ket keladi — hech biri tashlab ketilmaydi." />
+        <PageTitle title="Mashq" subtitle="Savollar aralash tartibda keladi — tartibdan javobni topib bo‘lmaydi." />
 
         <div className="grid gap-3 sm:grid-cols-3">
           {MODES.map((m) => {
@@ -271,11 +277,10 @@ export function Practice() {
           <div className="mt-4 rounded-2xl bg-slate-100/80 px-4 py-3 text-sm dark:bg-slate-800/70">
             <div className="font-semibold text-slate-800 dark:text-slate-100">{setupPool.label}</div>
             <div className="mt-0.5 text-xs muted">
-              Ketma-ket: {setupPool.values.slice(0, 6).join(', ')}
-              {setupPool.values.length > 6 ? `, … ${setupPool.values[setupPool.values.length - 1]}` : ''}
+              Aralash tartibda: {setupPool.values.length} ta son ichidan tasodifiy savollar
+              {setupPool.values.length > 1 ? ' (masalan, ketma-ket emas)' : ''}
             </div>
             <div className="mt-1 text-xs muted">
-              Keyingi navbat: <span className="font-bold text-indigo-500">{setupPool.values[setupCursor]}</span> ·{' '}
               {questionCountLabel(count)} · {content.flag} {content.shortLabel}
             </div>
           </div>
