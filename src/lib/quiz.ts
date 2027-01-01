@@ -1,179 +1,115 @@
-import type { Difficulty, GameMode, LangId, ModuleId, ProgressState } from '../types';
-import { CONTENT } from './content';
-import { getEntry, russianNumber } from './numbers';
-import { numericDistractors, selectQuestion, wordDistractors, randomInt } from './difficulty';
-
-export interface QuizQuestion {
-  mode: GameMode;
-  value: number;
-  /** Spelling of the answer in the learning language (ru Cyrillic / en Latin) */
-  words: string;
-  /** Display choices for multiple-choice modes (empty when the mode has none). */
-  choices: string[];
-  /** Parallel numeric values when mode === 'listen' (empty otherwise). */
-  choiceValues: number[];
-  /** Canonical spelling used as the answer key. */
-  correctText: string;
-}
-
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-const ALL_MODES: GameMode[] = ['listen', 'recognize'];
-
-const spell = (lang: LangId, v: number): string =>
-  lang === 'en' ? CONTENT.en.word(v) : getEntry(v).words || russianNumber(v);
+import type { LangId, ModuleId, PracticeMode, QuestionMode } from '../types';
+import { CONTENT, getModule } from './content';
 
 /**
- * True when `value` lies inside the inclusive custom range (null = no limit).
- * Every question generated under a configured range must satisfy this.
- */
-export function inRange(value: number, range: [number, number] | null | undefined): boolean {
-  if (!range) return true;
-  return value >= range[0] && value <= range[1];
-}
-
-/**
- * Create a quiz question for the given mode.
+ * Sequential question engine.
  *
- * STRICT RANGE RULE: when `customRange` is set (min <= max), the question
- * value AND every distractor are drawn from that inclusive range only —
- * module selection is ignored. No number outside [min, max] can ever appear.
+ * A session walks through its number pool in ascending order, starting at the
+ * saved cursor of the pool. Nothing jumps: questions are consecutive numbers
+ * (e.g. 100, 101, 102 …), and answer choices are the neighbouring numbers of
+ * the correct one — never far-away random values.
  */
-export function makeQuestion(
-  lang: LangId,
-  mode: GameMode,
-  progress: ProgressState,
-  modules: ModuleId[],
-  difficulty: Difficulty,
-  customRange?: [number, number] | null,
-): QuizQuestion {
-  const effectiveModules: ModuleId[] = modules.length ? modules : ['m1'];
-  const chosenMode: GameMode =
-    mode === 'random' ? ALL_MODES[Math.floor(Math.random() * ALL_MODES.length)] : mode;
 
-  // Teacher-provided custom numeric range overrides module-based selection.
-  if (customRange && customRange[0] <= customRange[1]) {
-    return buildFromRange(lang, chosenMode, customRange[0], customRange[1]);
-  }
-
-  const value = selectQuestion(progress, effectiveModules, difficulty);
-  const entry = CONTENT[lang].entry(value);
-  const words = entry.words;
-
-  if (chosenMode === 'listen') {
-    // Distractors stay inside the module family.
-    const distract = numericDistractors(value, effectiveModules, difficulty, 3);
-    const values = shuffle([value, ...distract]);
-    return {
-      mode: 'listen',
-      value,
-      words,
-      choices: values.map((v) => String(v)),
-      choiceValues: values,
-      correctText: words,
-    };
-  }
-
-  if (chosenMode === 'recognize') {
-    const distract = wordDistractors(lang, value, effectiveModules, 3);
-    const choices = shuffle([words, ...distract]);
-    return {
-      mode: 'recognize',
-      value,
-      words,
-      choices,
-      choiceValues: [],
-      correctText: words,
-    };
-  }
-
-  // Fallback: no choices.
-  return {
-    mode: chosenMode,
-    value,
-    words,
-    choices: [],
-    choiceValues: [],
-    correctText: words,
-  };
+export interface Choice {
+  value: number;
+  label: string;
 }
 
-/**
- * Build a question from an explicit numeric range (teacher custom range).
- * STRICT: value and all distractors are inclusive-random inside [lo, hi].
- */
-function buildFromRange(lang: LangId, mode: GameMode, lo: number, hi: number): QuizQuestion {
-  const rand = (): number => randomInt(lo, hi);
-  const value = rand();
-  const entry = CONTENT[lang].entry(value);
-  const words = entry.words;
-
-  if (mode === 'listen') {
-    // Numeric distractors from the SAME range (tiny ranges → fewer choices).
-    const values = new Set<number>([value]);
-    const wanted = Math.min(4, hi - lo + 1);
-    let guard = 0;
-    while (values.size < wanted && guard < 400) {
-      values.add(rand());
-      guard++;
-    }
-    const arr = shuffle(Array.from(values));
-    return {
-      mode: 'listen',
-      value,
-      words,
-      choices: arr.map((v) => String(v)),
-      choiceValues: arr,
-      correctText: words,
-    };
-  }
-
-  if (mode === 'recognize') {
-    // Word distractors from numbers INSIDE the same range.
-    const seen = new Set<number>([value]);
-    const choices = [words];
-    let guard = 0;
-    while (choices.length < 4 && guard < 400) {
-      const v = rand();
-      if (!seen.has(v)) {
-        seen.add(v);
-        const w = spell(lang, v);
-        if (w && w !== words) choices.push(w);
-      }
-      guard++;
-    }
-    return {
-      mode: 'recognize',
-      value,
-      words,
-      choices: shuffle(choices),
-      choiceValues: [],
-      correctText: words,
-    };
-  }
-
-  return {
-    mode,
-    value,
-    words,
-    choices: [],
-    choiceValues: [],
-    correctText: words,
-  };
+export interface Question {
+  mode: QuestionMode;
+  value: number;
+  words: string;
+  /** Choices sorted ascending by numeric value */
+  choices: Choice[];
+  correctIndex: number;
 }
 
-export function normalize(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/ё/g, 'е')
-    .replace(/[^a-zа-я0-9 ]/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+export interface Pool {
+  /** Stable cursor key, e.g. `m5` or `r100-200` */
+  key: string;
+  /** Ordered values, strictly ascending */
+  values: number[];
+  label: string;
 }
+
+export function modulePool(lang: LangId, id: ModuleId): Pool {
+  const mod = getModule(lang, id);
+  return { key: `m:${id}`, values: mod.values, label: `${mod.title} (${mod.rangeLabel})` };
+}
+
+export function rangePool(lo: number, hi: number): Pool {
+  const a = Math.max(0, Math.min(lo, hi));
+  const b = Math.min(1_000_000, Math.max(lo, hi));
+  const values: number[] = [];
+  for (let n = a; n <= b; n++) values.push(n);
+  return { key: `r:${a}-${b}`, values, label: `${a}–${b} oralig‘i` };
+}
+
+/** Value for question `index` (0-based) of a session starting at `start`. */
+export function valueAt(pool: Pool, start: number, index: number): number {
+  const size = pool.values.length;
+  if (size === 0) return 0;
+  const pos = (((start + index) % size) + size) % size;
+  return pool.values[pos];
+}
+
+/** Cursor after answering `answered` questions from `start`. */
+export function advanceCursor(pool: Pool, start: number, answered: number): number {
+  const size = pool.values.length;
+  if (size === 0) return 0;
+  return (start + answered) % size;
+}
+
+/** Neighbouring values around `value` inside the pool (ascending). */
+export function neighbourValues(pool: Pool, value: number, count: number): number[] {
+  const idx = pool.values.indexOf(value);
+  if (idx < 0) return [value];
+  const out = new Set<number>([value]);
+  for (let d = 1; out.size < count && d < pool.values.length; d++) {
+    if (idx + d < pool.values.length) out.add(pool.values[idx + d]);
+    if (out.size < count && idx - d >= 0) out.add(pool.values[idx - d]);
+  }
+  // Tiny pool fallback: wrap around so we still offer `count` options.
+  for (let k = 0; out.size < count && k < pool.values.length; k++) {
+    out.add(pool.values[k]);
+  }
+  return Array.from(out).sort((a, b) => a - b);
+}
+
+/** Build a question for `value`. `mode` decides what is asked. */
+export function makeQuestion(lang: LangId, mode: QuestionMode, value: number, pool: Pool): Question {
+  const content = CONTENT[lang];
+  const words = content.word(value);
+  const neighbours = neighbourValues(pool, value, 4);
+  const choices: Choice[] = neighbours.map((v) => ({
+    value: v,
+    label: mode === 'listen' ? String(v) : content.word(v),
+  }));
+  const correctIndex = choices.findIndex((c) => c.value === value);
+  return { mode, value, words, choices, correctIndex };
+}
+
+/** Mode of question `index` for a session mode (`mix` alternates listen / choose). */
+export function questionModeFor(mode: PracticeMode, index: number): QuestionMode {
+  if (mode === 'listen' || mode === 'choose') return mode;
+  return index % 2 === 0 ? 'listen' : 'choose';
+}
+
+export function questionCountLabel(count: number): string {
+  return count > 0 ? `${count} ta savol` : 'Cheksiz';
+}
+
+export const PRACTICE_MODE_INFO: Record<PracticeMode, { title: string; desc: string }> = {
+  listen: {
+    title: 'Eshitib tanlang',
+    desc: 'Sonni eshiting va to‘g‘ri raqamni tanlang.',
+  },
+  choose: {
+    title: 'Yozilishini tanlang',
+    desc: 'Raqamni ko‘ring va uning yozilishini tanlang.',
+  },
+  mix: {
+    title: 'Aralash mashq',
+    desc: 'Bir savol eshitishga, keyingisi yozilishga oid.',
+  },
+};
